@@ -1,0 +1,6 @@
+{
+  "name": "Frecuencia Cero",
+  "description": "Juego Android de supervivencia post-apocalíptica retropunk (solo o cooperativo/competitivo por Wi-Fi hasta 4) con campaña de 5 actos, eventos IA, traiciones, base móvil y minijuegos CRT.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
