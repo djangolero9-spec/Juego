@@ -218,12 +218,12 @@ fun ConsoleGameScreen(
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                             item { ResourceChip(Icons.Default.Restaurant, "Com", "${run.food}", PhosphorMint) }
                             item { ResourceChip(Icons.Default.WaterDrop, "Ag", "${run.water}", RadioCyan) }
-                            item { ResourceChip(Icons.Default.Bolt, "En", "${run.energy}", RadOchre) }
+                            item { ResourceChip(Icons.Default.MedicalServices, "Yod", "${run.iodineTablets}", PhosphorMint) }
                             item { ResourceChip(Icons.Default.GppGood, "Mun", "${run.ammo}", NixieAmber) }
                             item { ResourceChip(Icons.Default.Build, "Ch", "${run.sharedScrap}", RadOchre) }
                             item { ResourceChip(Icons.Default.MedicalServices, "Bot", "${run.medkits}", PhosphorMint) }
                             item { ResourceChip(Icons.Default.Medication, "Ant", "${run.antibiotics}", NeonCoral) }
-                            item { ResourceChip(Icons.Default.MusicNote, "Calm", "${run.calmingItems}", VhsViolet) }
+                            item { ResourceChip(Icons.Default.Pets, "Masc", "${run.petFood}", VhsViolet) }
                         }
 
                         VitalBar(
@@ -660,7 +660,7 @@ fun ConsoleGameScreen(
                                                                 modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("action_explore_toggle_button")
                                                             ) {
                                                                 Text(
-                                                                    if (explorePanelExpanded) "Ocultar Zonas ▲" else "Explorar Exterior ▼\n16 zonas × 5 Nv.",
+                                                                    if (explorePanelExpanded) "Ocultar Zonas ▲" else "Explorar Exterior ▼\n17 zonas × 5 Nv.",
                                                                     fontSize = 10.sp,
                                                                     fontWeight = FontWeight.Bold
                                                                 )
@@ -871,7 +871,7 @@ fun ConsoleGameScreen(
                                             )
                                         }
                                         Text(
-                                            "HP ${s.hp}/${s.maxHp} · Estrés ${s.stress}% · Ham ${s.hunger}% · Sed ${s.thirst}% · ${s.weaponName}",
+                                            "HP ${s.hp}/${s.maxHp} · Rad ${s.radiationSv}Sv · Ham ${s.hunger}% · Sed ${s.thirst}% · ${s.weaponName}",
                                             color = MutedAshText,
                                             style = MaterialTheme.typography.bodySmall
                                         )

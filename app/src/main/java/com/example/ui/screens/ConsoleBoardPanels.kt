@@ -94,7 +94,7 @@ fun ApocalypsePrologueOverlay(
             }
             HorizontalDivider(color = CrtBorder)
             Text(
-                "• 4 sobrevivientes encerrados · 12 clases únicas · 16 zonas externas × 5 niveles de riesgo · Heridas progresivas y crónicas nocturnas.",
+                "• 4 sobrevivientes encerrados · 17 zonas externas × 5 niveles de riesgo · Heridas progresivas y crónicas nocturnas.",
                 style = MaterialTheme.typography.labelSmall,
                 color = PhosphorMint
             )
@@ -195,7 +195,7 @@ fun LiveSurvivorStatsStrip(
                 MiniStatPill("HP", "${me.hp}/${me.maxHp}", if (me.hp < me.maxHp * 0.4f) NeonCoral else PhosphorMint, Modifier.weight(1f))
                 MiniStatPill("Ham", "${me.hunger}%", if (me.hunger < 35) NeonCoral else NixieAmber, Modifier.weight(1f))
                 MiniStatPill("Sed", "${me.thirst}%", if (me.thirst < 35) NeonCoral else RadioCyan, Modifier.weight(1f))
-                MiniStatPill("Est", "${me.stress}%", if (me.stress >= 70) NeonCoral else VhsViolet, Modifier.weight(1f))
+                MiniStatPill("Rad", "${me.radiationSv}Sv", if (me.radiationSv >= 60) NeonCoral else PhosphorMint, Modifier.weight(1f))
             }
         }
     }
@@ -385,7 +385,8 @@ fun CompactSupplyPanel(
         SupplyTileSpec(ResourceItemType.AGUA, "Agua", run.water, Icons.Default.WaterDrop, RadioCyan),
         SupplyTileSpec(ResourceItemType.BOTIQUIN, "Botiquín", run.medkits, Icons.Default.MedicalServices, PhosphorMint),
         SupplyTileSpec(ResourceItemType.ANTIBIOTICO, "Antibiótico", run.antibiotics, Icons.Default.Medication, NeonCoral),
-        SupplyTileSpec(ResourceItemType.CALMANTE, "Casete/Calm", run.calmingItems, Icons.Default.MusicNote, VhsViolet)
+        SupplyTileSpec(ResourceItemType.PASTILLAS_YODO, "Yodo", run.iodineTablets, Icons.Default.MedicalServices, PhosphorMint),
+        SupplyTileSpec(ResourceItemType.ALIMENTO_MASCOTA, "Mascota", run.petFood, Icons.Default.Pets, VhsViolet)
     )
 
     CrtCard(borderColor = CrtBorder) {
@@ -618,8 +619,7 @@ fun TacticalNightDeck(
 ) {
     val nc = run.nightCombat
     val cooldown = me?.skillCooldownLeft ?: 0
-    val energyCost = ConsoleTurnEngine.SKILL_ENERGY_COST
-    val canSkill = isMyTurn && cooldown == 0 && run.energy >= energyCost
+    val canSkill = isMyTurn && cooldown == 0
     val canShoot = isMyTurn && run.ammo >= 3
 
     CrtCard(borderColor = NeonCoral) {
@@ -683,8 +683,7 @@ fun TacticalNightDeck(
 
         val skillSub = when {
             cooldown > 0 -> "Recarga: $cooldown ronda(s)"
-            run.energy < energyCost -> "Falta energía ($energyCost req.)"
-            else -> "LISTA · -$energyCost en · CD ${me?.roleId?.skillCooldownTurns ?: 3}r"
+            else -> "LISTA · CD ${me?.roleId?.skillCooldownTurns ?: 3}r"
         }
         NightActionButton(
             title = me?.roleId?.activeSkillName ?: "HABILIDAD",

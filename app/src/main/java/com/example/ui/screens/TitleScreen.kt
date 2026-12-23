@@ -344,7 +344,7 @@ fun TitleScreen(
                     letterSpacing = 8.sp
                 )
                 Text(
-                    text = "4 sobrevivientes encerrados en un búnker de 1986. 12 clases, dilemas crudos, 16 zonas por niveles y asedio nocturno por turnos.",
+                    text = "4 sobrevivientes encerrados en un búnker de 1986. Dilemas crudos, 17 zonas por niveles y asedio nocturno por turnos.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = ParchmentText.copy(alpha = 0.86f)
                 )

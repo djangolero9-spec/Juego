@@ -116,10 +116,16 @@ object GameCatalog {
             foodWaterWeight = 8, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1
         ),
         ExpeditionZoneState(
-            "clinica_dental", "Clínica Dental Sonrisa", "Calmantes y Botiquines",
-            "Consultorios pequeños con gasas estériles, anestesia local y algún errante encerrado.",
+            "clinica_dental", "Clínica Dental Sonrisa", "Pastillas de Yodo y Botiquines",
+            "Consultorios pequeños con gasas estériles, frascos de yodo y algún errante encerrado.",
             danger = 1, kidnapChancePct = 7, weaponDropPct = 8, armorDropPct = 15,
             foodWaterWeight = 1, medWeight = 4, stressItemWeight = 5, energyScrapWeight = 1, ammoWeight = 1
+        ),
+        ExpeditionZoneState(
+            "tienda_mascotas", "Tienda de Mascotas Patitas-86", "Alimento de Mascota y Víveres",
+            "Jaulas abiertas, sacos de croquetas sellados, correas tácticas y mascotas asustadas entre estantes.",
+            danger = 1, kidnapChancePct = 7, weaponDropPct = 8, armorDropPct = 16,
+            foodWaterWeight = 3, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 1
         ),
         ExpeditionZoneState(
             "farmacia", "Farmacia El Faro", "Botiquines y Antibióticos",
@@ -128,7 +134,7 @@ object GameCatalog {
             foodWaterWeight = 1, medWeight = 7, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1
         ),
         ExpeditionZoneState(
-            "potabilizadora", "Planta Potabilizadora", "Agua Limpia y Energía",
+            "potabilizadora", "Planta Potabilizadora", "Agua Limpia y Chatarra",
             "Depósitos de cloro y bombas sumergidas donde el eco atrae a caminantes húmedos.",
             danger = 2, kidnapChancePct = 10, weaponDropPct = 10, armorDropPct = 16,
             foodWaterWeight = 6, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 5, ammoWeight = 1
@@ -140,8 +146,8 @@ object GameCatalog {
             foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 7, ammoWeight = 2
         ),
         ExpeditionZoneState(
-            "musica_cine", "Tienda de Casetes y Cine", "Anti-Estrés / Cordura",
-            "Casetes de los 80, proyectores, walkmans y calmantes para contener el pánico.",
+            "musica_cine", "Tienda de Casetes y Cine", "Pastillas de Yodo y Reliquias",
+            "Casetes de los 80, proyectores, walkmans y botiquines antirradiación olvidados en la cabina.",
             danger = 2, kidnapChancePct = 10, weaponDropPct = 10, armorDropPct = 18,
             foodWaterWeight = 2, medWeight = 1, stressItemWeight = 8, energyScrapWeight = 2, ammoWeight = 1
         ),
@@ -152,8 +158,8 @@ object GameCatalog {
             foodWaterWeight = 2, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 5, ammoWeight = 3
         ),
         ExpeditionZoneState(
-            "subestacion", "Subestación y Taller", "Energía y Chatarra",
-            "Baterías industriales, piezas metálicas y herramientas vigiladas por errantes.",
+            "subestacion", "Subestación y Taller", "Chatarra Pesada y Blindaje",
+            "Piezas metálicas, condensadores y herramientas vigiladas por errantes irradiados.",
             danger = 3, kidnapChancePct = 14, weaponDropPct = 18, armorDropPct = 24,
             foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 8, ammoWeight = 2
         ),
@@ -170,14 +176,14 @@ object GameCatalog {
             foodWaterWeight = 1, medWeight = 9, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 2
         ),
         ExpeditionZoneState(
-            "bomberos", "Cuartel de Bomberos N.º 4", "Equipos Ignífugos, Hachas y Energía",
+            "bomberos", "Cuartel de Bomberos N.º 4", "Equipos Ignífugos, Hachas y Chatarra",
             "Parque de camiones abandonado; las sirenas atascadas atraen rondas constantes.",
             danger = 4, kidnapChancePct = 18, weaponDropPct = 26, armorDropPct = 34,
             foodWaterWeight = 1, medWeight = 3, stressItemWeight = 1, energyScrapWeight = 6, ammoWeight = 3
         ),
         ExpeditionZoneState(
-            "torre_radio", "Torre de Radio FM-86", "Energía, Pistas y Equipo",
-            "Azotea batida por estática y bandidos que controlan los repetidores de onda.",
+            "torre_radio", "Torre de Radio FM-86", "Chatarra, Pistas y Equipo",
+            "Azotea batida por estática y bandidos irradiados que controlan los repetidores de onda.",
             danger = 4, kidnapChancePct = 18, weaponDropPct = 24, armorDropPct = 28,
             foodWaterWeight = 1, medWeight = 1, stressItemWeight = 3, energyScrapWeight = 6, ammoWeight = 4
         ),
@@ -326,11 +332,11 @@ object GameCatalog {
             hp = computed.maxHp,
             hunger = 85,
             thirst = 85,
-            stress = 10,
+            radiationSv = 0,
             attack = computed.attack,
             defense = computed.defense,
             critChance = computed.critChance,
-            antiStress = computed.antiStress,
+            radiationResistance = computed.radiationResistance,
             noiseReduce = computed.noiseReduce,
             weaponName = wDef.name,
             weaponRarity = wOwned.rarity,
@@ -413,11 +419,11 @@ object GameCatalog {
                 hp = maxHp,
                 hunger = 82,
                 thirst = 82,
-                stress = 12,
+                radiationSv = 0,
                 attack = w.baseDamage + role.baseAtq * 4,
                 defense = 4 + role.baseDef * 3 + (if (role == RoleId.VIGILANTE) 6 else 0),
                 critChance = 8 + role.basePre * 4 + if (role == RoleId.FRANCOTIRADOR) 12 else 0,
-                antiStress = if (role == RoleId.QUIMICO) 10 else 0,
+                radiationResistance = if (role == RoleId.QUIMICO) 15 else 0,
                 noiseReduce = if (role == RoleId.EXPLORADOR) 6 else 0,
                 weaponName = w.name,
                 weaponRarity = ItemRarity.COMUN,

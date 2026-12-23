@@ -9,7 +9,7 @@ data class ComputedStats(
     val attack: Int,
     val defense: Int,
     val critChance: Int,
-    val antiStress: Int,
+    val radiationResistance: Int,
     val noiseReduce: Int
 )
 
@@ -34,7 +34,7 @@ object ProfileProgression {
         var gearDef = 0
         var gearAtq = 0
         var gearPre = 0
-        var gearAntiStress = 0
+        var gearRadiationRes = 0
         var gearNoise = 0
         EquipSlot.entries.forEach { slot ->
             val eqId = profile.equippedArmorIds[slot.name] ?: return@forEach
@@ -45,7 +45,7 @@ object ProfileProgression {
             gearDef += (def.baseDef * mult).roundToInt()
             gearAtq += (def.baseAtq * mult).roundToInt()
             gearPre += (def.basePre * mult).roundToInt()
-            gearAntiStress += (def.baseAntiStress * mult).roundToInt()
+            gearRadiationRes += (def.baseAntiStress * mult).roundToInt()
             gearNoise += (def.baseNoiseReduce * mult).roundToInt()
         }
 
@@ -59,10 +59,10 @@ object ProfileProgression {
             (if (role == RoleId.VIGILANTE) 6 else 0)
         val crit = (8 + (role.basePre + profile.statPre) * 4 + gearPre +
             if (role == RoleId.FRANCOTIRADOR) 12 else 0).coerceIn(5, 85)
-        val antiStress = gearAntiStress + (pet?.bonusAntiStress ?: 0) +
-            (if (role == RoleId.QUIMICO) 10 else 0)
+        val radiationResistance = gearRadiationRes + (pet?.bonusAntiStress ?: 0) +
+            (if (role == RoleId.QUIMICO) 15 else 0)
         val noise = gearNoise + (if (role == RoleId.EXPLORADOR) 6 else 0)
-        return ComputedStats(maxHp, attack, defense, crit, antiStress, noise)
+        return ComputedStats(maxHp, attack, defense, crit, radiationResistance, noise)
     }
 
     fun awardXp(profile: PlayerProfileState, xpGain: Int): Pair<PlayerProfileState, Boolean> {
@@ -144,6 +144,24 @@ object ProfileProgression {
         ) to "¡${GameCatalog.weaponById(weaponId).name} mejorada a +${updated.upgradeLevel}!"
     }
 
+    fun recycleWeapon(profile: PlayerProfileState, weaponId: String): Pair<PlayerProfileState, String> {
+        val owned = profile.ownedWeapons.firstOrNull { it.weaponId == weaponId }
+            ?: return profile to "No posees esa arma."
+        if (profile.ownedWeapons.size <= 1) return profile to "No puedes reciclar tu única arma."
+        if (weaponId == profile.equippedWeaponId) return profile to "Desequipa el arma principal antes de reciclar."
+        var invested = 15
+        for (lvl in 0 until owned.upgradeLevel) {
+            invested += 26 + lvl * 22
+        }
+        val refund = (invested * 0.75f).roundToInt()
+        val nextWeapons = profile.ownedWeapons.filter { it.weaponId != weaponId }
+        val nextProf = profile.copy(
+            personalScrap = profile.personalScrap + refund,
+            ownedWeapons = nextWeapons
+        )
+        return nextProf to "¡Arma reciclada! Recuperaste $refund chatarra (75%)."
+    }
+
     /**
      * Fuses a duplicate weapon into the owned copy to raise quality stars (★1..★5).
      */
@@ -198,6 +216,23 @@ object ProfileProgression {
             personalScrap = profile.personalScrap - cost,
             ownedArmors = profile.ownedArmors.map { if (it.itemId == armorId) updated else it }
         ) to "¡${GameCatalog.armorById(armorId).name} mejorado a +${updated.upgradeLevel}!"
+    }
+
+    fun recycleArmor(profile: PlayerProfileState, armorId: String): Pair<PlayerProfileState, String> {
+        val owned = profile.ownedArmors.firstOrNull { it.itemId == armorId }
+            ?: return profile to "No posees esa armadura."
+        if (profile.equippedArmorIds.containsValue(armorId)) return profile to "Desequipa la armadura antes de reciclar."
+        var invested = 12
+        for (lvl in 0 until owned.upgradeLevel) {
+            invested += 20 + lvl * 18
+        }
+        val refund = (invested * 0.75f).roundToInt()
+        val nextArmors = profile.ownedArmors.filter { it.itemId != armorId }
+        val nextProf = profile.copy(
+            personalScrap = profile.personalScrap + refund,
+            ownedArmors = nextArmors
+        )
+        return nextProf to "¡Pieza reciclada! Recuperaste $refund chatarra (75%)."
     }
 
     // --- Discoverable Pets (EVERYONE starts without a pet!) ---

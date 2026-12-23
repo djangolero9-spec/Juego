@@ -101,8 +101,8 @@ object LocalEventDeck {
             actor.medicalStatus.isToxicCondition() -> ConditionBand.INFECTADO
             actor.medicalStatus.isPhysicalWound() -> ConditionBand.HERIDO
             actor.hunger < 38 || actor.thirst < 38 -> ConditionBand.HAMBRE_SED
-            actor.stress >= 70 -> ConditionBand.COLAPSO
-            actor.stress >= 40 -> ConditionBand.TENSO
+            actor.radiationSv >= 60 -> ConditionBand.COLAPSO
+            actor.radiationSv >= 30 -> ConditionBand.TENSO
             else -> ConditionBand.SERENO
         }
     }
@@ -122,8 +122,8 @@ object LocalEventDeck {
     fun buildConditionTag(actor: SurvivorState): String {
         val band = resolveConditionBand(actor)
         val mood = when {
-            actor.stress >= 70 -> "Al límite"
-            actor.stress >= 40 -> "Tenso"
+            actor.radiationSv >= 60 -> "Irradiado"
+            actor.radiationSv >= 30 -> "Expuesto"
             else -> "Sereno"
         }
         val medLabel = if (actor.medicalStatus != MedicalStatus.SANO) actor.medicalStatus.label else band.label
@@ -154,12 +154,12 @@ object LocalEventDeck {
         for (core in eligible) {
             var weight = 1
             if ((band == ConditionBand.CRITICO || band == ConditionBand.INFECTADO || band == ConditionBand.HERIDO) && core.theme == EventTheme.MEDICA) weight += 4
-            if ((band == ConditionBand.COLAPSO || band == ConditionBand.TENSO) && (core.theme == EventTheme.ESTRES || core.theme == EventTheme.CRUDO)) weight += 4
+            if ((band == ConditionBand.COLAPSO || band == ConditionBand.TENSO) && core.theme == EventTheme.CRUDO) weight += 4
             if (band == ConditionBand.HAMBRE_SED && (core.theme == EventTheme.RECURSOS || core.theme == EventTheme.CRUDO)) weight += 4
             if (band == ConditionBand.SERENO && (core.theme == EventTheme.HALLAZGO || core.theme == EventTheme.RECUERDOS)) weight += 2
             if (lowestAffinity <= -15 && (core.theme == EventTheme.CRUDO || core.theme == EventTheme.COMPANEROS)) weight += 5
             if (run.betrayalEnabled && core.theme == EventTheme.CRUDO) weight += 2
-            if (run.energy <= 14 && core.theme == EventTheme.ENERGIA) weight += 3
+            if (run.iodineTablets <= 1 && core.theme == EventTheme.MEDICA) weight += 3
             if (run.barricadeHp <= run.barricadeMaxHp * 0.65 && core.theme == EventTheme.PERIMETRO) weight += 3
             if (run.noiseLevel >= 40 && core.theme == EventTheme.PERIMETRO) weight += 2
             if ((run.food <= 6 || run.water <= 6 || run.ammo <= 10) && core.theme == EventTheme.RECURSOS) weight += 3
@@ -204,17 +204,16 @@ object LocalEventDeck {
             val bonusMult = if (roleMatched) 2 else if (statMatched) 1 else 0
 
             val adjHp = ct.hp + if (bonusMult > 0 && ct.hp >= 0) bonusMult * 2 else 0
-            val adjStress = ct.stress - if (bonusMult > 0) bonusMult * 3 else 0
+            val adjRadiation = ct.stress - if (bonusMult > 0) bonusMult * 3 else 0
             val adjScrap = ct.scrap + if (bonusMult > 0 && ct.scrap > 0) bonusMult * 2 else 0
             val adjAmmo = ct.ammo + if (bonusMult > 0 && ct.ammo > 0) bonusMult * 2 else 0
             val adjBarricade = ct.barricade + if (bonusMult > 0 && ct.barricade > 0) bonusMult * 4 else 0
             val adjFood = ct.food + if (roleMatched && ct.food > 0) 1 else 0
             val adjWater = ct.water + if (roleMatched && ct.water > 0) 1 else 0
-            val adjEnergy = ct.energy + if (bonusMult > 0 && ct.energy > 0) bonusMult * 2 else 0
             val adjAffinity = when {
                 ct.affinity != 0 -> ct.affinity
-                resolvedScope != EventScope.SOLO && ct.stress <= -12 -> 6
-                resolvedScope != EventScope.SOLO && ct.stress >= 9 -> -6
+                resolvedScope != EventScope.SOLO && adjRadiation <= -12 -> 6
+                resolvedScope != EventScope.SOLO && adjRadiation >= 9 -> -6
                 else -> 0
             }
 
@@ -231,7 +230,7 @@ object LocalEventDeck {
                 resultText = inflectSpanish(rawResult, actor.gender, mateGender),
                 foodDelta = adjFood,
                 waterDelta = adjWater,
-                energyDelta = adjEnergy,
+                energyDelta = 0,
                 scrapDelta = adjScrap,
                 ammoDelta = adjAmmo,
                 medDelta = ct.med,
@@ -240,7 +239,7 @@ object LocalEventDeck {
                 barricadeDelta = adjBarricade,
                 noiseDelta = ct.noise,
                 hpDelta = adjHp,
-                stressDelta = adjStress,
+                stressDelta = adjRadiation,
                 affinityDelta = adjAffinity,
                 requestHelpItem = ct.requestItem
             )

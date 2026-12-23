@@ -266,7 +266,7 @@ fun EquipmentScreen(
                             TacticalReadoutTile("ATQ", "${computed.attack}", NeonCoral, Modifier.weight(1f))
                             TacticalReadoutTile("DEF", "${computed.defense}", RadioCyan, Modifier.weight(1f))
                             TacticalReadoutTile("CRIT", "${computed.critChance}%", NixieAmber, Modifier.weight(1f))
-                            TacticalReadoutTile("CALM", "+${computed.antiStress}", VhsViolet, Modifier.weight(1f))
+                            TacticalReadoutTile("RAD", "+${computed.radiationResistance}", RadioCyan, Modifier.weight(1f))
                             TacticalReadoutTile("SIG", "-${computed.noiseReduce}", RadOchre, Modifier.weight(1f))
                         }
                     }

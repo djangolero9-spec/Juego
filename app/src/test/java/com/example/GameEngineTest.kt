@@ -12,7 +12,7 @@ class GameEngineTest {
     fun lootedWeaponsFusion5SlotsAndDiscoverablePetsWork() {
         val prof = PlayerProfileState(playerId = "p1", alias = "Eva", roleId = RoleId.MEDICO, personalScrap = 150)
         assertNull(prof.ownedPet)
-        assertEquals(1, prof.ownedWeapons.size)
+        assertEquals(2, prof.ownedWeapons.size)
         assertEquals(5, prof.ownedArmors.size)
 
         val (dupProf, dupMsg) = ProfileProgression.addLootedWeapon(prof, "pistol_9mm", ItemRarity.POCO_COMUN)
@@ -66,7 +66,7 @@ class GameEngineTest {
         // Rest in shelter consumes mainActionTaken & locks further main actions this turn!
         val beforeRestLogSize = run.consoleLog.size
         val restRes = ConsoleTurnEngine.restInShelter(run.copy(
-            survivors = run.survivors.map { if (it.id == me.id) it.copy(hp = 40, stress = 50) else it }
+            survivors = run.survivors.map { if (it.id == me.id) it.copy(hp = 40, radiationSv = 10) else it }
         ), me.id)
         run = restRes.run
         assertTrue(run.mainActionTaken)
@@ -106,7 +106,7 @@ class GameEngineTest {
 
     @Test
     fun sixteenZones24Weapons32ArmorsAndFiveTiersScaleExponentially() {
-        assertEquals(16, GameCatalog.expeditionZones.size)
+        assertEquals(17, GameCatalog.expeditionZones.size)
         assertEquals(24, GameCatalog.weapons.size)
         assertEquals(32, GameCatalog.armors.size)
         assertEquals(12, RoleId.entries.size)
@@ -173,16 +173,16 @@ class GameEngineTest {
     fun lanProtocolRoundtripWorks() {
         val join = LanJoinPayload(
             playerId = "p2", name = "Leo", gender = SurvivorGender.HOMBRE, roleId = RoleId.QUIMICO, level = 3,
-            maxHp = 180, attack = 34, defense = 12, critChance = 20, antiStress = 6, noiseReduce = 4,
+            maxHp = 180, attack = 34, defense = 12, critChance = 20, radiationResistance = 6, noiseReduce = 4,
             weaponName = "Subfusil MP-84", weaponRarity = ItemRarity.RARA, weaponStars = 2, weaponUpgrade = 1, isMelee = false
         )
         assertEquals(join, LanProtocol.decodeJoin(LanProtocol.encodeJoin(join)))
 
-        val run = RunSnapshot(sessionId = "w1", roomName = "Búnker-86", nightNumber = 15, energy = 22, antibiotics = 1, calmingItems = 2, lockedRoleId = RoleId.BOMBERO)
+        val run = RunSnapshot(sessionId = "w1", roomName = "Búnker-86", nightNumber = 15, iodineTablets = 3, antibiotics = 1, petFood = 2, lockedRoleId = RoleId.BOMBERO)
         val decoded = LanProtocol.decodeRun(LanProtocol.encodeRun(run))
         assertEquals(15, decoded?.nightNumber)
         assertEquals(RoleId.BOMBERO, decoded?.lockedRoleId)
-        assertEquals(22, decoded?.energy)
+        assertEquals(3, decoded?.iodineTablets)
         assertEquals(1, decoded?.antibiotics)
     }
 
@@ -239,7 +239,7 @@ class GameEngineTest {
                         run.food < 10 -> "supermercado"
                         run.antibiotics < 1 -> "hospital"
                         run.ammo < 18 -> "comisaria"
-                        run.calmingItems < 1 -> "musica_cine"
+                        run.iodineTablets < 1 -> "clinica_dental"
                         else -> "subestacion"
                     }
                     val tier = (1 + run.nightNumber / 12).coerceIn(1, 5)
@@ -296,7 +296,7 @@ class GameEngineTest {
         assertTrue("Expected at least 90 handcrafted cores", LocalEventCores.ALL.size >= 90)
         val prof = PlayerProfileState(playerId = "h1", alias = "Valeria", gender = SurvivorGender.MUJER, roleId = RoleId.QUIMICO)
         val baseMe = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
-        val hurtMe = baseMe.copy(hp = 28, medicalStatus = MedicalStatus.SANGRADO, stress = 78)
+        val hurtMe = baseMe.copy(hp = 28, medicalStatus = MedicalStatus.SANGRADO, radiationSv = 40)
         var run = ConsoleTurnEngine.startNewRun("Búnker-Local", false, true, listOf(hurtMe), lockedRoleId = RoleId.QUIMICO)
 
         val seenKeys = mutableListOf<String>()

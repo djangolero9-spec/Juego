@@ -487,7 +487,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             hp = s.hp.coerceAtMost(me.maxHp),
                             hunger = s.hunger,
                             thirst = s.thirst,
-                            stress = s.stress,
                             medicalStatus = s.medicalStatus,
                             woundSeverityTurns = s.woundSeverityTurns,
                             lifeStatus = s.lifeStatus,
@@ -572,7 +571,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         hp = it.hp.coerceAtMost(me.maxHp),
                         hunger = it.hunger,
                         thirst = it.thirst,
-                        stress = it.stress,
                         medicalStatus = it.medicalStatus,
                         woundSeverityTurns = it.woundSeverityTurns,
                         lifeStatus = it.lifeStatus,
@@ -898,7 +896,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         return LanJoinPayload(
             playerId = prof.playerId, name = f.name, gender = f.gender, roleId = f.roleId, level = f.level,
             maxHp = f.maxHp, attack = f.attack, defense = f.defense, critChance = f.critChance,
-            antiStress = f.antiStress, noiseReduce = f.noiseReduce, weaponName = f.weaponName,
+            radiationResistance = f.radiationResistance, noiseReduce = f.noiseReduce, weaponName = f.weaponName,
             weaponRarity = f.weaponRarity, weaponStars = f.weaponStars, weaponUpgrade = f.weaponUpgrade,
             isMelee = f.isMelee, petName = f.petName, petSpecies = f.petSpecies,
             petBonusAtq = f.petBonusAtq, petBonusDef = f.petBonusDef,
@@ -937,7 +935,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 val survivor = SurvivorState(
                     id = j.playerId, name = j.name, gender = j.gender, roleId = j.roleId, isHuman = true, isHost = false,
                     level = j.level, maxHp = j.maxHp, hp = j.maxHp, attack = j.attack, defense = j.defense,
-                    critChance = j.critChance, antiStress = j.antiStress, noiseReduce = j.noiseReduce,
+                    critChance = j.critChance, radiationResistance = j.radiationResistance, noiseReduce = j.noiseReduce,
                     weaponName = j.weaponName, weaponRarity = j.weaponRarity, weaponStars = j.weaponStars,
                     weaponUpgrade = j.weaponUpgrade, isMelee = j.isMelee, petName = j.petName,
                     petSpecies = j.petSpecies, petBonusAtq = j.petBonusAtq, petBonusDef = j.petBonusDef,
@@ -1248,10 +1246,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(toast = "Habilidad en recarga: faltan ${me.skillCooldownLeft} ronda(s).") }
                 return
             }
-            if (run.energy < ConsoleTurnEngine.SKILL_ENERGY_COST) {
-                _uiState.update { it.copy(toast = "Falta energía (${ConsoleTurnEngine.SKILL_ENERGY_COST} req.).") }
-                return
-            }
         }
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_NIGHT_ACTION, action.name)
@@ -1261,7 +1255,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             when (action) {
                 NightAction.DISPARAR -> SfxType.SHOTGUN
                 NightAction.HABILIDAD -> SfxType.SKILL
-                NightAction.CURAR, NightAction.ANTIBIOTICO, NightAction.CALMANTE -> SfxType.HEAL
+                NightAction.CURAR, NightAction.ANTIBIOTICO -> SfxType.HEAL
                 NightAction.REPARAR -> SfxType.REPAIR
                 else -> SfxType.ZOMBIE_GROAN
             }

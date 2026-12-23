@@ -43,18 +43,17 @@ class StoryDirectorAi {
                         "result" to com.google.firebase.ai.type.Schema.string(description = "2 a 3 frases descriptivas con la consecuencia dramática y cómo afecta al grupo"),
                         "food" to com.google.firebase.ai.type.Schema.integer(description = "-2 a 4"),
                         "water" to com.google.firebase.ai.type.Schema.integer(description = "-2 a 4"),
-                        "energy" to com.google.firebase.ai.type.Schema.integer(description = "-5 a 8"),
                         "scrap" to com.google.firebase.ai.type.Schema.integer(description = "-8 a 22"),
                         "ammo" to com.google.firebase.ai.type.Schema.integer(description = "-6 a 14"),
                         "med" to com.google.firebase.ai.type.Schema.integer(description = "-1 a 2"),
                         "antibiotic" to com.google.firebase.ai.type.Schema.integer(description = "-1 a 1"),
-                        "calm" to com.google.firebase.ai.type.Schema.integer(description = "-1 a 2"),
+                        "iodine" to com.google.firebase.ai.type.Schema.integer(description = "-1 a 2"),
                         "barricade" to com.google.firebase.ai.type.Schema.integer(description = "-20 a 30"),
                         "noise" to com.google.firebase.ai.type.Schema.integer(description = "-8 a 18"),
                         "hp" to com.google.firebase.ai.type.Schema.integer(description = "-18 a 12"),
-                        "stress" to com.google.firebase.ai.type.Schema.integer(description = "-15 a 20"),
+                        "radiation" to com.google.firebase.ai.type.Schema.integer(description = "-15 a 25"),
                         "requestItem" to com.google.firebase.ai.type.Schema.enumeration(
-                            values = listOf("NINGUNO", "COMIDA", "AGUA", "BOTIQUIN", "ANTIBIOTICO", "CALMANTE", "MUNICION")
+                            values = listOf("NINGUNO", "COMIDA", "AGUA", "BOTIQUIN", "ANTIBIOTICO", "PASTILLAS_YODO", "MUNICION")
                         )
                     )
                 ),
@@ -92,9 +91,9 @@ class StoryDirectorAi {
         val mates = run.livingSurvivors().filter { it.id != actor.id }.take(3).joinToString(", ") { "${it.name}(${it.roleId.shortCode})" }
         val prompt = """
             Noche ${run.nightNumber}/50 | ${GameCatalog.chapterTitle(run.nightNumber)}
-            Protagonista: ${actor.name} (${actor.roleId.displayName}, HP:${actor.hp}/${actor.maxHp}, Estrés:${actor.stress}, Hambre:${actor.hunger}, Sed:${actor.thirst}, Med:${actor.medicalStatus.label}).
+            Protagonista: ${actor.name} (${actor.roleId.displayName}, HP:${actor.hp}/${actor.maxHp}, Rad:${actor.radiationSv}Sv, Hambre:${actor.hunger}, Sed:${actor.thirst}, Med:${actor.medicalStatus.label}).
             Compañeros cerca: ${mates.ifBlank { "ninguno" }}.
-            Refugio fijo ($alive/8 vivos): Comida:${run.food}, Agua:${run.water}, Energía:${run.energy}, Munición:${run.ammo}, Chatarra:${run.sharedScrap}, Botiquines:${run.medkits}, Antibióticos:${run.antibiotics}, Calmantes:${run.calmingItems}, Barricada:${run.barricadeHp}/${run.barricadeMaxHp}.
+            Refugio fijo ($alive/8 vivos): Comida:${run.food}, Agua:${run.water}, Munición:${run.ammo}, Chatarra:${run.sharedScrap}, Botiquines:${run.medkits}, Antibióticos:${run.antibiotics}, Yodo:${run.iodineTablets}, Barricada:${run.barricadeHp}/${run.barricadeMaxHp}.
             Narra un suceso rico y tenso (4-6 frases) dentro del refugio fijo con 3 decisiones muy distintas; usa requestItem='NINGUNO' cuando no requiera pedir ayuda, o el recurso exacto en al menos una opción para pedir apoyo a compañeros.
         """.trimIndent()
 
@@ -146,16 +145,16 @@ class StoryDirectorAi {
                 resultText = c.getString("result"),
                 foodDelta = c.optInt("food", 0),
                 waterDelta = c.optInt("water", 0),
-                energyDelta = c.optInt("energy", 0),
+                energyDelta = 0,
                 scrapDelta = c.optInt("scrap", 0),
                 ammoDelta = c.optInt("ammo", 0),
                 medDelta = c.optInt("med", 0),
                 antibioticDelta = c.optInt("antibiotic", 0),
-                calmDelta = c.optInt("calm", 0),
+                calmDelta = c.optInt("iodine", 0),
                 barricadeDelta = c.optInt("barricade", 0),
                 noiseDelta = c.optInt("noise", 0),
                 hpDelta = c.optInt("hp", 0),
-                stressDelta = c.optInt("stress", 0),
+                stressDelta = c.optInt("radiation", 0),
                 requestHelpItem = mappedReq
             )
         }

@@ -282,13 +282,13 @@ enum class ConsoleTag(val prefix: String, val hex: Long) {
 
 enum class ResourceItemType(val label: String, val unitDesc: String) {
     COMIDA("Comida", "Baja hambre +35 y +10 HP"),
-    AGUA("Agua", "Baja sed +40 y -6 estrés"),
+    AGUA("Agua", "Baja sed +40 y limpia algo de radiación"),
     MUNICION("Munición", "Balas para combate nocturno y expedición"),
-    ENERGIA("Energía", "Mantiene luces/radio y evita apagón interno"),
-    CHATARRA("Chatarra", "Construir, reparar y mejorar armas"),
+    CHATARRA("Chatarra", "Construir, reparar y mejorar armas o armaduras"),
     BOTIQUIN("Botiquín", "Cura +60 HP y detiene Sangrado, Trauma o Fractura"),
     ANTIBIOTICO("Antibiótico", "Cura Infección por mordida o Enfermedad tóxica"),
-    CALMANTE("Calmante/Casete", "Baja -35 estrés/locura")
+    PASTILLAS_YODO("Pastillas de Yodo", "Reduce -45 Sv de radiación acumulada"),
+    ALIMENTO_MASCOTA("Alimento de Mascota", "Entrena y sube de nivel a tu mascota fiel")
 }
 
 enum class RequestKind(val label: String) {
@@ -304,7 +304,7 @@ enum class NightAction(val label: String, val desc: String) {
     HABILIDAD("HABILIDAD", "Usa la habilidad especial de tu rol."),
     CURAR("BOTIQUÍN", "Cura +55 HP propios o del aliado más herido."),
     ANTIBIOTICO("ANTIBIÓTICO", "Cura una infección antes de que sea fatal."),
-    CALMANTE("CALMANTE", "Baja -35 estrés propio o del más alterado."),
+    PASTILLAS_YODO("YODO", "Reduce radiación propia o del aliado más irradiado."),
     REPARAR("REPARAR", "Gasta 10 chatarra para reforzar la barricada."),
     CUBRIR("CUBRIRSE", "Reduce daño recibido en la contraofensiva.")
 }
@@ -397,9 +397,13 @@ data class PlayerProfileState(
     val statPre: Int = 0,
     val statVel: Int = 0,
     val statSue: Int = 0,
-    // REAL looted inventory only (starts with just starter weapon & worn clothes!)
+    // REAL looted inventory only (starts with just starter weapons & worn clothes!)
     val equippedWeaponId: String = "pistol_9mm",
-    val ownedWeapons: List<OwnedWeapon> = listOf(OwnedWeapon("pistol_9mm", ItemRarity.COMUN, 0, 1, 0)),
+    val equippedSecondaryWeaponId: String = "cuchillo_viejo",
+    val ownedWeapons: List<OwnedWeapon> = listOf(
+        OwnedWeapon("pistol_9mm", ItemRarity.COMUN, 0, 1, 0),
+        OwnedWeapon("cuchillo_viejo", ItemRarity.COMUN, 0, 1, 0)
+    ),
     val equippedArmorIds: Map<String, String> = mapOf(
         "CABEZA" to "gorra_gastada",
         "TORSO" to "camisa_rota",
@@ -542,16 +546,17 @@ data class SurvivorState(
     val hp: Int = 120,
     val hunger: Int = 85, // 100 full -> 0 starving
     val thirst: Int = 85, // 100 hydrated -> 0 dehydrated
-    val stress: Int = 10, // 0 calm -> 100 madness!
+    val radiationSv: Int = 0, // 0 Sv safe -> 100 Sv radiation sickness / death!
     val medicalStatus: MedicalStatus = MedicalStatus.SANO,
     val woundSeverityTurns: Int = 0,
     val lifeStatus: LifeStatus = LifeStatus.VIVO,
     val attack: Int = 18,
     val defense: Int = 6,
     val critChance: Int = 12,
-    val antiStress: Int = 0,
+    val radiationResistance: Int = 0,
     val noiseReduce: Int = 0,
     val weaponName: String = "Pistola 9mm",
+    val secondaryWeaponName: String = "Cuchillo de Supervivencia",
     val weaponRarity: ItemRarity = ItemRarity.COMUN,
     val weaponStars: Int = 1,
     val weaponUpgrade: Int = 0,
@@ -607,12 +612,12 @@ data class RunSnapshot(
     val weather: WeatherType = WeatherType.DESPEJADO,
     val food: Int = 14,
     val water: Int = 14,
-    val energy: Int = 35,
     val ammo: Int = 42,
     val sharedScrap: Int = 35,
     val medkits: Int = 3,
     val antibiotics: Int = 2,
-    val calmingItems: Int = 3,
+    val iodineTablets: Int = 3,
+    val petFood: Int = 2,
     val noiseLevel: Int = 12,
     val barricadeHp: Int = 220,
     val barricadeMaxHp: Int = 220,
@@ -663,7 +668,7 @@ data class LanJoinPayload(
     val attack: Int,
     val defense: Int,
     val critChance: Int,
-    val antiStress: Int,
+    val radiationResistance: Int,
     val noiseReduce: Int,
     val weaponName: String,
     val weaponRarity: ItemRarity,
