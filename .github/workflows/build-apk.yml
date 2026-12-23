@@ -1,4 +1,5 @@
 name: Compilar APK de Frecuencia Cero
+# Usa el secreto GOOGLE_SERVICES_JSON en GitHub Actions para compilar con Firebase.
 
 on:
   push:
