@@ -309,6 +309,15 @@ enum class NightAction(val label: String, val desc: String) {
     CUBRIR("CUBRIRSE", "Reduce daño recibido en la contraofensiva.")
 }
 
+enum class LootTheme(val label: String) {
+    CIVIL("Ropa y equipo civil"),
+    MILITAR("Equipo militar"),
+    POLICIAL("Táctico y policial"),
+    INDUSTRIAL("Industrial y obra"),
+    MEDICO("Médico y NBQ"),
+    SUPERVIVENCIA("Supervivencia")
+}
+
 @JsonClass(generateAdapter = true)
 data class WeaponDef(
     val id: String,
@@ -319,7 +328,8 @@ data class WeaponDef(
     val hitsCount: Int = 1,
     val ammoPerShot: Int = 3,
     val isMelee: Boolean = false,
-    val minZoneDanger: Int = 1
+    val minZoneDanger: Int = 1,
+    val theme: LootTheme = LootTheme.SUPERVIVENCIA
 )
 
 @JsonClass(generateAdapter = true)
@@ -335,7 +345,8 @@ data class ArmorDef(
     val baseVel: Int = 0,
     val baseAntiStress: Int = 0,
     val baseNoiseReduce: Int = 0,
-    val minZoneDanger: Int = 1
+    val minZoneDanger: Int = 1,
+    val theme: LootTheme = LootTheme.SUPERVIVENCIA
 )
 
 @JsonClass(generateAdapter = true)
@@ -422,7 +433,7 @@ data class PlayerProfileState(
     val ownedPet: OwnedPet? = null,
     val pendingPetOffer: PendingPetOffer? = null,
     val nextPetOfferNight: Int = 1,
-    val personalScrap: Int = 15,
+    val personalScrap: Int = 30,
     val bestNight: Int = 1,
     val totalKills: Int = 0,
     val bossesKilled: Int = 0,
@@ -457,7 +468,8 @@ data class ExpeditionZoneState(
     val medWeight: Int,
     val stressItemWeight: Int,
     val energyScrapWeight: Int,
-    val ammoWeight: Int
+    val ammoWeight: Int,
+    val lootTheme: LootTheme = LootTheme.SUPERVIVENCIA
 )
 
 @JsonClass(generateAdapter = true)

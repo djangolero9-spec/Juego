@@ -891,15 +891,15 @@ object ConsoleTurnEngine {
         var petOffer: PendingPetOffer? = null
 
         val effectiveGearDanger = ((zone.danger + tier) / 2.0f).roundToInt().coerceIn(1, 5)
-        val tierDropFactor = 0.45f + (tier - 1) * 0.22f
-        if (random.nextInt(100) < ((zone.weaponDropPct * tierDropFactor).roundToInt() + luckBonus / 3)) {
-            val pool = GameCatalog.weapons.filter { it.minZoneDanger <= effectiveGearDanger }
-            weaponDropId = pool.random(random).id
+        val tierDropFactor = 1.0f + (tier - 1) * 0.12f
+        val weaponChance = ((zone.weaponDropPct * tierDropFactor).roundToInt() + luckBonus / 2).coerceAtMost(98)
+        val armorChance = ((zone.armorDropPct * tierDropFactor).roundToInt() + luckBonus / 2).coerceAtMost(98)
+        if (random.nextInt(100) < weaponChance) {
+            weaponDropId = GameCatalog.pickThematicWeapon(zone.lootTheme, effectiveGearDanger, random).id
             weaponRarity = ProfileProgression.rollRarity(effectiveGearDanger, profileLuck, random)
         }
-        if (random.nextInt(100) < ((zone.armorDropPct * tierDropFactor).roundToInt() + luckBonus / 3)) {
-            val pool = GameCatalog.armors.filter { it.minZoneDanger <= effectiveGearDanger }
-            armorDropId = pool.random(random).id
+        if (random.nextInt(100) < armorChance) {
+            armorDropId = GameCatalog.pickThematicArmor(zone.lootTheme, effectiveGearDanger, random).id
             armorRarity = ProfileProgression.rollRarity(effectiveGearDanger, profileLuck, random)
         }
         if (!hasPetAlready && cur.nightNumber >= allowPetOfferNight && random.nextInt(100) < 35) {
@@ -989,7 +989,6 @@ object ConsoleTurnEngine {
         }
 
         val xpGain = 14 + zone.danger * 6 + tier * 8 + if (soloMode) 8 else 0
-        val personalScrap = ((scrapGain / 3) + tier * 2).coerceAtLeast(3)
         val lootSummary = buildString {
             append("+$scrapGain Chatarra, +$ammoGain Mun")
             if (foodGain > 0 || waterGain > 0) append(", +$foodGain Com, +$waterGain Agua")
@@ -998,7 +997,10 @@ object ConsoleTurnEngine {
             if (iodineGain > 0) append(", +$iodineGain Yodo")
             if (petFoodGain > 0) append(", +$petFoodGain Alim.Masc.")
             if (weaponDropId != null) append(", ARMA: ${GameCatalog.weaponById(weaponDropId).name} (${weaponRarity?.label})")
-            if (armorDropId != null) append(", EQUIPO: ${GameCatalog.armorById(armorDropId).name} (${armorRarity?.label})")
+            if (armorDropId != null) {
+                val aDef = GameCatalog.armorById(armorDropId)
+                append(", EQUIPO [${aDef.slot.label}]: ${aDef.name} (${armorRarity?.label})")
+            }
         }
         val affNote = if (groupAffBoost > 0) " | +$groupAffBoost Afinidad grupal" else ""
         val dmgNote = dmgReports.joinToString(" · ")
@@ -1035,7 +1037,7 @@ object ConsoleTurnEngine {
                 armorRarity = armorRarity,
                 foundPetOffer = petOffer,
                 xpGain = xpGain,
-                personalScrapGain = personalScrap
+                personalScrapGain = 0
             )
         )
     }
@@ -1068,10 +1070,15 @@ object ConsoleTurnEngine {
                 }
             }
             val rescuerDied = hurtList.count { it.lifeStatus == LifeStatus.MUERTO } - cur.survivors.count { it.lifeStatus == LifeStatus.MUERTO }
-            cur = cur.copy(survivors = hurtList, totalRescues = cur.totalRescues + 1, totalDeaths = cur.totalDeaths + rescuerDied.coerceAtLeast(0))
+            cur = cur.copy(
+                survivors = hurtList,
+                sharedScrap = cur.sharedScrap + 12,
+                totalRescues = cur.totalRescues + 1,
+                totalDeaths = cur.totalDeaths + rescuerDied.coerceAtLeast(0)
+            )
             rescuerIds.forEach { rid -> cur = adjustAffinity(cur, rid, victimId, 18) }
-            cur = log(cur, ConsoleTag.ACEPTADA, names, "¡RESCATE EXITOSO! Liberaron a ${victim.name} (+18 Afinidad, +35 XP)${if (rescuerDied > 0) ", pero $rescuerDied rescatista cayó en la huida." else "."}")
-            return TurnResult(cur, LootOutcome(xpGain = 35, personalScrapGain = 12, rescuedCount = 1))
+            cur = log(cur, ConsoleTag.ACEPTADA, names, "¡RESCATE EXITOSO! Liberaron a ${victim.name} (+12 Chatarra, +18 Afinidad, +35 XP)${if (rescuerDied > 0) ", pero $rescuerDied rescatista cayó en la huida." else "."}")
+            return TurnResult(cur, LootOutcome(xpGain = 35, personalScrapGain = 0, rescuedCount = 1))
         } else {
             val casualties = cur.survivors.map { s ->
                 when {
@@ -1983,6 +1990,37 @@ object ConsoleTurnEngine {
             totalDeaths = run.totalDeaths + infectionDeaths,
             runVictory50 = run.nightNumber == 50 || run.runVictory50
         )
+        val isMilestoneNight = run.nightNumber % 5 == 0 || run.nightCombat.bossActive
+        val nightGearDanger = (1 + (run.nightNumber - 1) / 8).coerceIn(1, 5)
+        val nightTheme = when {
+            run.nightCombat.bossActive || run.nightNumber >= 15 -> LootTheme.MILITAR
+            run.nightNumber >= 6 -> LootTheme.POLICIAL
+            else -> listOf(LootTheme.CIVIL, LootTheme.SUPERVIVENCIA, LootTheme.INDUSTRIAL).random(random)
+        }
+        val avgLuck = dawnSurvivors.filter { it.lifeStatus == LifeStatus.VIVO }.maxOfOrNull { it.petBonusLoot / 4 } ?: 0
+        var nightWeaponId: String? = null
+        var nightWeaponRarity: ItemRarity? = null
+        var nightArmorId: String? = null
+        var nightArmorRarity: ItemRarity? = null
+        val armorRollPct = (45 + run.nightNumber * 3 + avgLuck).coerceAtMost(95)
+        val weaponRollPct = (40 + run.nightNumber * 3 + avgLuck).coerceAtMost(95)
+        if (isMilestoneNight || random.nextInt(100) < armorRollPct) {
+            nightArmorId = GameCatalog.pickThematicArmor(nightTheme, nightGearDanger, random).id
+            nightArmorRarity = ProfileProgression.rollRarity(nightGearDanger, avgLuck, random)
+        }
+        if (isMilestoneNight || random.nextInt(100) < weaponRollPct) {
+            nightWeaponId = GameCatalog.pickThematicWeapon(nightTheme, nightGearDanger, random).id
+            nightWeaponRarity = ProfileProgression.rollRarity(nightGearDanger, avgLuck, random)
+        }
+        val gearLootParts = buildList {
+            if (nightWeaponId != null) add("ARMA: ${GameCatalog.weaponById(nightWeaponId).name} (${nightWeaponRarity?.label})")
+            if (nightArmorId != null) {
+                val aDef = GameCatalog.armorById(nightArmorId)
+                add("EQUIPO [${aDef.slot.label}]: ${aDef.name} (${nightArmorRarity?.label})")
+            }
+        }
+        val gearNote = if (gearLootParts.isNotEmpty()) "\nBotín del perímetro: ${gearLootParts.joinToString(" · ")}" else ""
+
         next = log(
             next,
             ConsoleTag.HISTORIA,
@@ -1993,14 +2031,24 @@ object ConsoleTurnEngine {
             next,
             ConsoleTag.AMANECER,
             "DÍA $nextNight",
-            "═══ AMANECER · DÍA $nextNight / 50 ═══\nNoche ${run.nightNumber} resistida (+$scrapReward Chatarra, +$xpReward XP).${if (infectionDeaths > 0) " ¡$infectionDeaths cayó por heridas o radiación al amanecer!" else ""}"
+            "═══ AMANECER · DÍA $nextNight / 50 ═══\nNoche ${run.nightNumber} resistida (+$scrapReward Chatarra, +$xpReward XP).$gearNote${if (infectionDeaths > 0) " ¡$infectionDeaths cayó por heridas o radiación al amanecer!" else ""}"
         )
         next = log(next, ConsoleTag.HISTORIA, "FM-86", GameCatalog.storySnippetForNight(nextNight))
         val firstLiving = next.survivors.getOrNull(firstHumanIdx)
         if (firstLiving != null && next.phase == GamePhase.DIA) {
             next = log(next, ConsoleTag.TURNO, firstLiving.name, "▶ TURNO DE ${firstLiving.name.uppercase()} (${firstLiving.roleId.displayName}).")
         }
-        return TurnResult(next, LootOutcome(xpGain = xpReward, personalScrapGain = scrapReward))
+        return TurnResult(
+            next,
+            LootOutcome(
+                weaponId = nightWeaponId,
+                weaponRarity = nightWeaponRarity,
+                armorId = nightArmorId,
+                armorRarity = nightArmorRarity,
+                xpGain = xpReward,
+                personalScrapGain = 0
+            )
+        )
     }
 
     fun surrenderCampaign(run: RunSnapshot): RunSnapshot {

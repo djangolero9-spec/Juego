@@ -94,7 +94,7 @@ fun ApocalypsePrologueOverlay(
             }
             HorizontalDivider(color = CrtBorder)
             Text(
-                "• 4 sobrevivientes encerrados · 17 zonas externas × 5 niveles de riesgo · Heridas progresivas y crónicas nocturnas.",
+                "• 4 sobrevivientes encerrados · 19 zonas externas × 5 niveles de riesgo · Heridas progresivas y crónicas nocturnas.",
                 style = MaterialTheme.typography.labelSmall,
                 color = PhosphorMint
             )

@@ -478,27 +478,39 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun saveAndSyncProfile(updated: PlayerProfileState) {
+        var runToPersist: RunSnapshot? = null
         _uiState.update { state ->
             val updatedRun = state.run?.let { run ->
                 val me = GameCatalog.buildSurvivorFromProfile(updated, isHost = !state.isAnyClient)
-                run.copy(survivors = run.survivors.map { s ->
-                    if (s.id == updated.playerId) {
-                        me.copy(
-                            hp = s.hp.coerceAtMost(me.maxHp),
-                            hunger = s.hunger,
-                            thirst = s.thirst,
-                            medicalStatus = s.medicalStatus,
-                            woundSeverityTurns = s.woundSeverityTurns,
-                            lifeStatus = s.lifeStatus,
-                            turnActionDone = s.turnActionDone,
-                            skillCooldownLeft = s.skillCooldownLeft
-                        )
-                    } else s
-                })
+                val synced = run.copy(
+                    sharedScrap = if (!state.isAnyClient) updated.personalScrap.coerceAtLeast(0) else run.sharedScrap,
+                    survivors = run.survivors.map { s ->
+                        if (s.id == updated.playerId) {
+                            me.copy(
+                                hp = s.hp.coerceAtMost(me.maxHp),
+                                hunger = s.hunger,
+                                thirst = s.thirst,
+                                radiationSv = s.radiationSv,
+                                medicalStatus = s.medicalStatus,
+                                woundSeverityTurns = s.woundSeverityTurns,
+                                lifeStatus = s.lifeStatus,
+                                turnActionDone = s.turnActionDone,
+                                skillCooldownLeft = s.skillCooldownLeft
+                            )
+                        } else s
+                    }
+                )
+                if (synced.sharedScrap != run.sharedScrap) {
+                    runToPersist = synced
+                }
+                synced
             }
             state.copy(profile = updated, run = updatedRun)
         }
-        viewModelScope.launch { repo.saveProfile(updated) }
+        viewModelScope.launch {
+            repo.saveProfile(updated)
+            runToPersist?.let { repo.saveRun(it) }
+        }
     }
 
     // --- Starting / Continuing / Deleting Campaign Slots ---
@@ -533,7 +545,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             betrayalEnabled = betrayalEnabled,
             humanSurvivors = listOf(me),
             lockedRoleId = effectiveProf.roleId
-        )
+        ).copy(sharedScrap = effectiveProf.personalScrap.coerceAtLeast(0))
         val savedProf = effectiveProf.copy(totalRuns = effectiveProf.totalRuns + 1)
         _uiState.update {
             it.copy(
@@ -566,11 +578,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
             val me = GameCatalog.buildSurvivorFromProfile(syncedProf, isHost = true)
             val fixed = saved.copy(
+                sharedScrap = syncedProf.personalScrap.coerceAtLeast(0),
                 survivors = saved.survivors.map {
                     if (it.isHost) me.copy(
                         hp = it.hp.coerceAtMost(me.maxHp),
                         hunger = it.hunger,
                         thirst = it.thirst,
+                        radiationSv = it.radiationSv,
                         medicalStatus = it.medicalStatus,
                         woundSeverityTurns = it.woundSeverityTurns,
                         lifeStatus = it.lifeStatus,
@@ -1407,11 +1421,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun commitRun(run: RunSnapshot) {
-        _uiState.update { it.copy(run = run, dayStage = run.dayStage) }
+        var profToSave: PlayerProfileState? = null
+        _uiState.update { state ->
+            val nextProf = if (!state.isAnyClient && run.sharedScrap != state.profile.personalScrap) {
+                state.profile.copy(personalScrap = run.sharedScrap.coerceAtLeast(0)).also { profToSave = it }
+            } else {
+                state.profile
+            }
+            state.copy(profile = nextProf, run = run, dayStage = run.dayStage)
+        }
         enqueueNewEntries(run)
         if (_uiState.value.netMode == NetMode.HOST) hostServer.broadcastRun(run)
         if (_uiState.value.netMode == NetMode.ONLINE_HOST) pushOnlineSnapshot(run)
-        viewModelScope.launch { repo.saveRun(run) }
+        viewModelScope.launch {
+            repo.saveRun(run)
+            profToSave?.let { repo.saveProfile(it) }
+        }
         scheduleLiveAiLoopIfNeeded()
     }
 

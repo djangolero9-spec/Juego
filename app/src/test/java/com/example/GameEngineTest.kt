@@ -106,7 +106,7 @@ class GameEngineTest {
 
     @Test
     fun sixteenZones24Weapons32ArmorsAndFiveTiersScaleExponentially() {
-        assertEquals(17, GameCatalog.expeditionZones.size)
+        assertEquals(19, GameCatalog.expeditionZones.size)
         assertEquals(24, GameCatalog.weapons.size)
         assertEquals(32, GameCatalog.armors.size)
         assertEquals(12, RoleId.entries.size)
@@ -197,6 +197,53 @@ class GameEngineTest {
 
         assertTrue("Expected novice run to be hard (< 35 avg night), got $noviceAvg", noviceAvg < 35.0)
         assertTrue("Expected veteran ($vetAvg) to outperform novice ($noviceAvg)", vetAvg >= noviceAvg)
+    }
+
+    @Test
+    fun thematicLootUnifiedScrapAndNightDropsWork() {
+        val ropa = GameCatalog.zoneById("tienda_ropa")
+        val militar = GameCatalog.zoneById("tienda_militar")
+        assertEquals("tienda_ropa", ropa.id)
+        assertEquals("tienda_militar", militar.id)
+        assertEquals(LootTheme.CIVIL, ropa.lootTheme)
+        assertEquals(LootTheme.MILITAR, militar.lootTheme)
+        assertTrue(ropa.armorDropPct >= 75)
+        assertTrue(militar.armorDropPct >= 70 && militar.weaponDropPct >= 65)
+
+        val rnd = Random(7)
+        val civilArmorThemes = (1..30).map { GameCatalog.pickThematicArmor(LootTheme.CIVIL, 3, rnd).theme }
+        val milArmorThemes = (1..30).map { GameCatalog.pickThematicArmor(LootTheme.MILITAR, 5, rnd).theme }
+        assertTrue("Expected mostly CIVIL armor in Tienda de Ropa", civilArmorThemes.count { it == LootTheme.CIVIL } >= 15)
+        assertTrue("Expected mostly MILITAR armor in military zones", milArmorThemes.count { it == LootTheme.MILITAR } >= 15)
+
+        val prof = PlayerProfileState(playerId = "u1", alias = "Mateo", roleId = RoleId.POLICIA)
+        assertEquals(30, prof.personalScrap)
+        val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
+        val run = ConsoleTurnEngine.startNewRun("Búnker-Botín", false, true, listOf(me), random = Random(9))
+        val expRes = ConsoleTurnEngine.resolveExpedition(run, militar, listOf(me.id), soloMode = true, difficultyTier = 2, random = Random(9))
+        assertEquals("Scrap must only be added to sharedScrap to stay unified", 0, expRes.lootOutcome.personalScrapGain)
+        assertTrue("Expedition must increase unified sharedScrap", expRes.run.sharedScrap > run.sharedScrap)
+
+        var droppedCount = 0
+        val expRnd = Random(2026)
+        repeat(40) {
+            val r = ConsoleTurnEngine.resolveExpedition(run, ropa, listOf(me.id), soloMode = true, difficultyTier = 1, random = expRnd)
+            if (r.lootOutcome.armorId != null || r.lootOutcome.weaponId != null) droppedCount++
+        }
+        assertTrue("Expected frequent gear drops in Tienda de Ropa ($droppedCount/40)", droppedCount >= 28)
+
+        // Verify night 5 milestone victory guarantees weapon + armor drop
+        val night5Run = run.copy(
+            nightNumber = 5,
+            phase = GamePhase.NOCHE,
+            nightCombat = NightCombatState(active = true, hordeRemaining = 1, shamblersRemaining = 1, nightTurnIndex = 0)
+        )
+        val winRes = ConsoleTurnEngine.takeNightAction(night5Run, me.id, NightAction.CUERPO, random = Random(3))
+        if (winRes.run.phase == GamePhase.DIA) {
+            assertNotNull("Milestone night 5 should drop a weapon", winRes.lootOutcome.weaponId)
+            assertNotNull("Milestone night 5 should drop an armor piece", winRes.lootOutcome.armorId)
+            assertEquals("Night reward scrap must be unified", 0, winRes.lootOutcome.personalScrapGain)
+        }
     }
 
     private fun runSimulation(profileLevel: Int, gearTier: Int, cooperate: Boolean, runs: Int, seedBase: Int): Double {

@@ -33,177 +33,208 @@ object GameCatalog {
     )
 
     val weapons: List<WeaponDef> = listOf(
-        // Starters & Nivel 1 (10)
-        WeaponDef("pistol_9mm", "Pistola 9mm", "Ligera", 19, 12, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1),
-        WeaponDef("revolver_38", "Revólver .38", "Ligera", 22, 14, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1),
-        WeaponDef("cuchillo_viejo", "Cuchillo Oxidado", "Cuerpo a Cuerpo", 18, 2, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1),
-        WeaponDef("bate_madera", "Bate de Madera", "Cuerpo a Cuerpo", 22, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1),
-        WeaponDef("hacha_vieja", "Hacha de Mano", "Cuerpo a Cuerpo", 27, 5, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1),
-        WeaponDef("llave_inglesa", "Llave Inglesa Pesada", "Cuerpo a Cuerpo", 24, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1),
-        WeaponDef("palanca_acero", "Palanca de Acero", "Cuerpo a Cuerpo", 26, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1),
-        WeaponDef("escopeta_recortada", "Escopeta Recortada", "Escopeta", 30, 22, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 1),
-        WeaponDef("escopeta_vieja", "Escopeta Dos Caños", "Escopeta", 31, 23, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 1),
-        WeaponDef("rifle_viejo", "Rifle de Caza", "Precisión", 35, 20, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1),
-        WeaponDef("pistola_sil", "Pistola Silenciada", "Sigilo", 22, 4, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1),
+        // Starters & Nivel 1 (11)
+        WeaponDef("pistol_9mm", "Pistola 9mm", "Ligera", 19, 12, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1, theme = LootTheme.POLICIAL),
+        WeaponDef("revolver_38", "Revólver .38", "Ligera", 22, 14, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        WeaponDef("cuchillo_viejo", "Cuchillo Oxidado", "Cuerpo a Cuerpo", 18, 2, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        WeaponDef("bate_madera", "Bate de Madera", "Cuerpo a Cuerpo", 22, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        WeaponDef("hacha_vieja", "Hacha de Mano", "Cuerpo a Cuerpo", 27, 5, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1, theme = LootTheme.INDUSTRIAL),
+        WeaponDef("llave_inglesa", "Llave Inglesa Pesada", "Cuerpo a Cuerpo", 24, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1, theme = LootTheme.INDUSTRIAL),
+        WeaponDef("palanca_acero", "Palanca de Acero", "Cuerpo a Cuerpo", 26, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1, theme = LootTheme.INDUSTRIAL),
+        WeaponDef("escopeta_recortada", "Escopeta Recortada", "Escopeta", 30, 22, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 1, theme = LootTheme.POLICIAL),
+        WeaponDef("escopeta_vieja", "Escopeta Dos Caños", "Escopeta", 31, 23, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        WeaponDef("rifle_viejo", "Rifle de Caza", "Precisión", 35, 20, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1, theme = LootTheme.SUPERVIVENCIA),
+        WeaponDef("pistola_sil", "Pistola Silenciada", "Sigilo", 22, 4, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1, theme = LootTheme.POLICIAL),
         // Nivel 2..3 (7)
-        WeaponDef("bate_clavos", "Bate con Clavos", "Cuerpo a Cuerpo", 36, 5, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 2),
-        WeaponDef("machete_industrial", "Machete Industrial", "Cuerpo a Cuerpo", 39, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 2),
-        WeaponDef("ballesta_sil", "Ballesta de Caza", "Sigilo", 41, 3, hitsCount = 1, ammoPerShot = 1, minZoneDanger = 2),
-        WeaponDef("carabina_22", "Carabina .22 Silenciada", "Sigilo", 38, 7, hitsCount = 2, ammoPerShot = 3, minZoneDanger = 2),
-        WeaponDef("pistola_bengalas", "Pistola de Bengalas", "Incendiaria", 43, 19, hitsCount = 2, ammoPerShot = 2, minZoneDanger = 3),
-        WeaponDef("subfusil_mp84", "Subfusil MP-84", "Automática", 26, 18, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 3),
-        WeaponDef("escopeta_tactica", "Escopeta Táctica 86", "Escopeta", 47, 24, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 3),
+        WeaponDef("bate_clavos", "Bate con Clavos", "Cuerpo a Cuerpo", 36, 5, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 2, theme = LootTheme.INDUSTRIAL),
+        WeaponDef("machete_industrial", "Machete Táctico", "Cuerpo a Cuerpo", 39, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 2, theme = LootTheme.MILITAR),
+        WeaponDef("ballesta_sil", "Ballesta de Caza", "Sigilo", 41, 3, hitsCount = 1, ammoPerShot = 1, minZoneDanger = 2, theme = LootTheme.SUPERVIVENCIA),
+        WeaponDef("carabina_22", "Carabina .22 Silenciada", "Sigilo", 38, 7, hitsCount = 2, ammoPerShot = 3, minZoneDanger = 2, theme = LootTheme.POLICIAL),
+        WeaponDef("pistola_bengalas", "Pistola de Bengalas", "Incendiaria", 43, 19, hitsCount = 2, ammoPerShot = 2, minZoneDanger = 3, theme = LootTheme.MEDICO),
+        WeaponDef("subfusil_mp84", "Subfusil MP-84", "Automática", 26, 18, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 3, theme = LootTheme.POLICIAL),
+        WeaponDef("escopeta_tactica", "Escopeta Táctica 86", "Escopeta", 47, 24, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 3, theme = LootTheme.MILITAR),
         // Nivel 4..5 (6)
-        WeaponDef("subfusil_uzi84", "Subfusil Micro-84", "Automática", 32, 20, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 4),
-        WeaponDef("rifle_asalto", "Carabina Militar R-8", "Asalto", 46, 18, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 4),
-        WeaponDef("escopeta_combate", "Escopeta Automática S-12", "Escopeta", 54, 26, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 4),
-        WeaponDef("rifle_m86", "Rifle Antimaterial M-86", "Precisión", 68, 25, hitsCount = 1, ammoPerShot = 4, minZoneDanger = 5),
-        WeaponDef("lanzallamas_impro", "Soplete Presurizado", "Pesada", 58, 22, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 5),
-        WeaponDef("lanzagranadas", "Mortero de Chatarra", "Pesada", 66, 30, hitsCount = 3, ammoPerShot = 6, minZoneDanger = 5)
+        WeaponDef("subfusil_uzi84", "Subfusil Micro-84", "Automática", 32, 20, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 4, theme = LootTheme.MILITAR),
+        WeaponDef("rifle_asalto", "Carabina Militar R-8", "Asalto", 46, 18, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 4, theme = LootTheme.MILITAR),
+        WeaponDef("escopeta_combate", "Escopeta Automática S-12", "Escopeta", 54, 26, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 4, theme = LootTheme.MILITAR),
+        WeaponDef("rifle_m86", "Rifle Antimaterial M-86", "Precisión", 68, 25, hitsCount = 1, ammoPerShot = 4, minZoneDanger = 5, theme = LootTheme.MILITAR),
+        WeaponDef("lanzallamas_impro", "Soplete Presurizado", "Pesada", 58, 22, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 5, theme = LootTheme.INDUSTRIAL),
+        WeaponDef("lanzagranadas", "Mortero de Chatarra", "Pesada", 66, 30, hitsCount = 3, ammoPerShot = 6, minZoneDanger = 5, theme = LootTheme.MILITAR)
     )
 
     val armors: List<ArmorDef> = listOf(
         // CABEZA (6)
-        ArmorDef("gorra_gastada", "Gorra Gastada", EquipSlot.CABEZA, "Solo te cubre del sol.", baseVid = 4, baseDef = 1, minZoneDanger = 1),
-        ArmorDef("casco_obra", "Casco de Obra", EquipSlot.CABEZA, "Protección básica contra golpes.", baseVid = 12, baseDef = 4, minZoneDanger = 1),
-        ArmorDef("casco_antigas", "Casco Antigas", EquipSlot.CABEZA, "Reduce estrés en lluvias ácidas.", baseVid = 20, baseDef = 6, baseAntiStress = 6, minZoneDanger = 2),
-        ArmorDef("mascara_nbq", "Máscara NBQ 1986", EquipSlot.CABEZA, "Filtro sellado contra esporas tóxicas.", baseVid = 26, baseDef = 8, baseAntiStress = 10, minZoneDanger = 3),
-        ArmorDef("visor_nocturno", "Casco con Visor Nocturno", EquipSlot.CABEZA, "Óptica verde militar para apuntar en apagones.", baseVid = 28, baseDef = 9, basePre = 7, minZoneDanger = 4),
-        ArmorDef("casco_tactico", "Casco Táctico 86", EquipSlot.CABEZA, "Blindaje policial reforzado.", baseVid = 36, baseDef = 12, basePre = 6, minZoneDanger = 4),
+        ArmorDef("gorra_gastada", "Gorra Gastada", EquipSlot.CABEZA, "Solo te cubre del sol.", baseVid = 4, baseDef = 1, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        ArmorDef("casco_obra", "Casco de Obra", EquipSlot.CABEZA, "Protección básica contra golpes.", baseVid = 12, baseDef = 4, minZoneDanger = 1, theme = LootTheme.INDUSTRIAL),
+        ArmorDef("casco_antigas", "Casco Antigas", EquipSlot.CABEZA, "Filtro básico contra radiación y polvo tóxico.", baseVid = 20, baseDef = 6, baseAntiStress = 6, minZoneDanger = 2, theme = LootTheme.MEDICO),
+        ArmorDef("mascara_nbq", "Máscara NBQ 1986", EquipSlot.CABEZA, "Filtro sellado contra radiación y esporas.", baseVid = 26, baseDef = 8, baseAntiStress = 10, minZoneDanger = 3, theme = LootTheme.MEDICO),
+        ArmorDef("visor_nocturno", "Casco con Visor Nocturno", EquipSlot.CABEZA, "Óptica verde militar para apuntar en apagones.", baseVid = 28, baseDef = 9, basePre = 7, minZoneDanger = 4, theme = LootTheme.MILITAR),
+        ArmorDef("casco_tactico", "Casco Táctico 86", EquipSlot.CABEZA, "Blindaje policial y militar reforzado.", baseVid = 36, baseDef = 12, basePre = 6, minZoneDanger = 3, theme = LootTheme.MILITAR),
         // TORSO (8)
-        ArmorDef("camisa_rota", "Camisa Rota", EquipSlot.TORSO, "Casi no protege nada.", baseVid = 4, baseDef = 1, minZoneDanger = 1),
-        ArmorDef("chaqueta_80s", "Chaqueta Cuero 80s", EquipSlot.TORSO, "Estilo retro y aguante contra arañazos.", baseVid = 16, baseDef = 5, baseAntiStress = 4, minZoneDanger = 1),
-        ArmorDef("bata_quimica", "Bata Sellada de Laboratorio", EquipSlot.TORSO, "Capa tratada contra fluidos y ácido.", baseVid = 22, baseDef = 6, baseAntiStress = 7, minZoneDanger = 2),
-        ArmorDef("chaleco_ref", "Chaleco Reflectante", EquipSlot.TORSO, "Bolsillos amplios y buen movimiento.", baseVid = 24, baseDef = 7, baseNoiseReduce = 3, minZoneDanger = 2),
-        ArmorDef("abrigo_bombero", "Chaquetón de Bombero", EquipSlot.TORSO, "Lona gruesa que amortigua mordidas.", baseVid = 38, baseDef = 11, minZoneDanger = 3),
-        ArmorDef("chaleco_kevlar", "Chaleco Kevlar", EquipSlot.TORSO, "Frena balas de asaltantes y garras.", baseVid = 46, baseDef = 14, minZoneDanger = 3),
-        ArmorDef("arnes_antidisturbios", "Peto Antidisturbios", EquipSlot.TORSO, "Placas rígidas para primera línea.", baseVid = 58, baseDef = 17, baseAtq = 4, minZoneDanger = 4),
-        ArmorDef("coraza_mil", "Coraza Directorio", EquipSlot.TORSO, "Blindaje militar pesado.", baseVid = 76, baseDef = 22, baseAtq = 7, minZoneDanger = 5),
+        ArmorDef("camisa_rota", "Camisa Rota", EquipSlot.TORSO, "Casi no protege nada.", baseVid = 4, baseDef = 1, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        ArmorDef("chaqueta_80s", "Chaqueta Cuero 80s", EquipSlot.TORSO, "Estilo retro y aguante contra arañazos.", baseVid = 16, baseDef = 5, baseAntiStress = 4, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        ArmorDef("bata_quimica", "Bata Sellada de Laboratorio", EquipSlot.TORSO, "Capa tratada contra fluidos y radiación.", baseVid = 22, baseDef = 6, baseAntiStress = 7, minZoneDanger = 2, theme = LootTheme.MEDICO),
+        ArmorDef("chaleco_ref", "Chaleco Reflectante", EquipSlot.TORSO, "Bolsillos amplios y buen movimiento.", baseVid = 24, baseDef = 7, baseNoiseReduce = 3, minZoneDanger = 2, theme = LootTheme.INDUSTRIAL),
+        ArmorDef("abrigo_bombero", "Chaquetón de Bombero", EquipSlot.TORSO, "Lona gruesa que amortigua mordidas.", baseVid = 38, baseDef = 11, minZoneDanger = 3, theme = LootTheme.INDUSTRIAL),
+        ArmorDef("chaleco_kevlar", "Chaleco Kevlar", EquipSlot.TORSO, "Frena balas de asaltantes y garras.", baseVid = 46, baseDef = 14, minZoneDanger = 3, theme = LootTheme.POLICIAL),
+        ArmorDef("arnes_antidisturbios", "Peto Antidisturbios", EquipSlot.TORSO, "Placas rígidas para primera línea.", baseVid = 58, baseDef = 17, baseAtq = 4, minZoneDanger = 4, theme = LootTheme.POLICIAL),
+        ArmorDef("coraza_mil", "Coraza Directorio", EquipSlot.TORSO, "Blindaje militar pesado.", baseVid = 76, baseDef = 22, baseAtq = 7, minZoneDanger = 4, theme = LootTheme.MILITAR),
         // PANTALON (6)
-        ArmorDef("jeans_gastados", "Jeans Gastados", EquipSlot.PANTALON, "Cómodos pero frágiles.", baseVid = 4, baseDef = 1, minZoneDanger = 1),
-        ArmorDef("pantalon_cargo", "Pantalón Cargo", EquipSlot.PANTALON, "Bolsillos amplios y tela gruesa.", baseVid = 15, baseDef = 4, baseNoiseReduce = 2, minZoneDanger = 2),
-        ArmorDef("rodilleras_acero", "Pantalón con Rodilleras", EquipSlot.PANTALON, "Evita fracturas al caer corriendo.", baseVid = 21, baseDef = 7, baseVel = 2, minZoneDanger = 2),
-        ArmorDef("pantalon_acol", "Pantalón Acolchado", EquipSlot.PANTALON, "Amortigua caídas y mordidas bajas.", baseVid = 28, baseDef = 9, minZoneDanger = 3),
-        ArmorDef("pantalon_antifuego", "Pantalón Ignífugo", EquipSlot.PANTALON, "Aisla del ácido y brasas nocturnas.", baseVid = 35, baseDef = 12, baseAntiStress = 4, minZoneDanger = 4),
-        ArmorDef("pantalon_blind", "Pantalón Blindado", EquipSlot.PANTALON, "Placas ligeras para zonas letales.", baseVid = 46, baseDef = 15, minZoneDanger = 5),
+        ArmorDef("jeans_gastados", "Jeans Gastados", EquipSlot.PANTALON, "Cómodos pero frágiles.", baseVid = 4, baseDef = 1, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        ArmorDef("pantalon_cargo", "Pantalón Cargo", EquipSlot.PANTALON, "Bolsillos amplios y tela gruesa.", baseVid = 15, baseDef = 4, baseNoiseReduce = 2, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        ArmorDef("rodilleras_acero", "Pantalón con Rodilleras", EquipSlot.PANTALON, "Evita fracturas al caer corriendo.", baseVid = 21, baseDef = 7, baseVel = 2, minZoneDanger = 2, theme = LootTheme.INDUSTRIAL),
+        ArmorDef("pantalon_acol", "Pantalón Acolchado", EquipSlot.PANTALON, "Amortigua caídas y mordidas bajas.", baseVid = 28, baseDef = 9, minZoneDanger = 2, theme = LootTheme.INDUSTRIAL),
+        ArmorDef("pantalon_antifuego", "Pantalón Ignífugo", EquipSlot.PANTALON, "Aísla del ácido y brasas nocturnas.", baseVid = 35, baseDef = 12, baseAntiStress = 4, minZoneDanger = 3, theme = LootTheme.MEDICO),
+        ArmorDef("pantalon_blind", "Pantalón Blindado", EquipSlot.PANTALON, "Placas ligeras para zonas letales.", baseVid = 46, baseDef = 15, minZoneDanger = 3, theme = LootTheme.MILITAR),
         // CALZADO (6)
-        ArmorDef("tenis_viejos", "Tenis Viejos", EquipSlot.CALZADO, "Huelen raro pero sirven.", baseDef = 1, baseVel = 1, minZoneDanger = 1),
-        ArmorDef("botas_asfalto", "Botas de Asfalto", EquipSlot.CALZADO, "Suela gruesa contra vidrios rotos.", baseVid = 9, baseDef = 3, baseVel = 2, minZoneDanger = 1),
-        ArmorDef("zapatos_tacticos", "Zapatos Tácticos", EquipSlot.CALZADO, "Sigilo y pisada firme.", baseVid = 12, baseDef = 4, baseVel = 3, baseNoiseReduce = 5, minZoneDanger = 2),
-        ArmorDef("botas_obra", "Botas de Obra", EquipSlot.CALZADO, "Puntera de acero resistente.", baseVid = 20, baseDef = 7, baseAtq = 3, minZoneDanger = 2),
-        ArmorDef("botas_quimicas", "Botas Químicas Altas", EquipSlot.CALZADO, "No se disuelven en charcos contaminados.", baseVid = 24, baseDef = 9, baseAntiStress = 5, minZoneDanger = 3),
-        ArmorDef("botas_mil", "Botas Militares", EquipSlot.CALZADO, "Agarre total en barro y asalto.", baseVid = 32, baseDef = 11, baseVel = 5, baseNoiseReduce = 4, minZoneDanger = 4),
+        ArmorDef("tenis_viejos", "Tenis Viejos", EquipSlot.CALZADO, "Huelen raro pero sirven.", baseDef = 1, baseVel = 1, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        ArmorDef("botas_asfalto", "Botas de Asfalto", EquipSlot.CALZADO, "Suela gruesa contra vidrios rotos.", baseVid = 9, baseDef = 3, baseVel = 2, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        ArmorDef("zapatos_tacticos", "Zapatos Tácticos", EquipSlot.CALZADO, "Sigilo y pisada firme.", baseVid = 12, baseDef = 4, baseVel = 3, baseNoiseReduce = 5, minZoneDanger = 2, theme = LootTheme.POLICIAL),
+        ArmorDef("botas_obra", "Botas de Obra", EquipSlot.CALZADO, "Puntera de acero resistente.", baseVid = 20, baseDef = 7, baseAtq = 3, minZoneDanger = 2, theme = LootTheme.INDUSTRIAL),
+        ArmorDef("botas_quimicas", "Botas Químicas Altas", EquipSlot.CALZADO, "No se disuelven en charcos contaminados.", baseVid = 24, baseDef = 9, baseAntiStress = 5, minZoneDanger = 3, theme = LootTheme.MEDICO),
+        ArmorDef("botas_mil", "Botas Militares", EquipSlot.CALZADO, "Agarre total en barro y asalto.", baseVid = 32, baseDef = 11, baseVel = 5, baseNoiseReduce = 4, minZoneDanger = 3, theme = LootTheme.MILITAR),
         // GUANTES (6)
-        ArmorDef("guantes_tela", "Guantes de Tela", EquipSlot.GUANTES, "Mínimo abrigo.", baseAtq = 1, minZoneDanger = 1),
-        ArmorDef("guantes_nitrilo", "Guantes Quirúrgicos Dobles", EquipSlot.GUANTES, "Manipulación limpia de heridas.", baseAtq = 2, baseDef = 2, basePre = 2, minZoneDanger = 1),
-        ArmorDef("guantes_cuero", "Guantes de Cuero", EquipSlot.GUANTES, "Mejor agarre en cuerpo a cuerpo.", baseAtq = 5, baseDef = 3, basePre = 2, minZoneDanger = 2),
-        ArmorDef("coderas_tacticas", "Guanteletes de Soldador", EquipSlot.GUANTES, "Frena dentelladas en los antebrazos.", baseAtq = 6, baseDef = 6, minZoneDanger = 3),
-        ArmorDef("guantes_kevlar", "Guantes Kevlar", EquipSlot.GUANTES, "Malla anticorte de alta resistencia.", baseAtq = 7, baseDef = 7, basePre = 4, minZoneDanger = 4),
-        ArmorDef("guantes_tacticos", "Guantes Tácticos 86", EquipSlot.GUANTES, "Precisión superior y disparo firme.", baseAtq = 9, baseDef = 6, basePre = 7, minZoneDanger = 5)
+        ArmorDef("guantes_tela", "Guantes de Tela", EquipSlot.GUANTES, "Mínimo abrigo.", baseAtq = 1, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        ArmorDef("guantes_nitrilo", "Guantes Quirúrgicos Dobles", EquipSlot.GUANTES, "Manipulación limpia de heridas.", baseAtq = 2, baseDef = 2, basePre = 2, minZoneDanger = 1, theme = LootTheme.MEDICO),
+        ArmorDef("guantes_cuero", "Guantes de Cuero", EquipSlot.GUANTES, "Mejor agarre en cuerpo a cuerpo.", baseAtq = 5, baseDef = 3, basePre = 2, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        ArmorDef("coderas_tacticas", "Guanteletes de Soldador", EquipSlot.GUANTES, "Frena dentelladas en los antebrazos.", baseAtq = 6, baseDef = 6, minZoneDanger = 2, theme = LootTheme.INDUSTRIAL),
+        ArmorDef("guantes_kevlar", "Guantes Kevlar", EquipSlot.GUANTES, "Malla anticorte de alta resistencia.", baseAtq = 7, baseDef = 7, basePre = 4, minZoneDanger = 3, theme = LootTheme.POLICIAL),
+        ArmorDef("guantes_tacticos", "Guantes Tácticos 86", EquipSlot.GUANTES, "Precisión superior y disparo firme.", baseAtq = 9, baseDef = 6, basePre = 7, minZoneDanger = 3, theme = LootTheme.MILITAR)
     )
 
     val expeditionZones: List<ExpeditionZoneState> = listOf(
         ExpeditionZoneState(
-            "residencial", "Barrio Residencial", "Equilibrada (un poco de todo)",
+            "residencial", "Barrio Residencial", "Equilibrada · Ropa civil",
             "Casas abandonadas con víveres dispersos, abrigos útiles y mascotas perdidas.",
-            danger = 1, kidnapChancePct = 6, weaponDropPct = 14, armorDropPct = 22,
-            foodWaterWeight = 3, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 2, ammoWeight = 2
+            danger = 1, kidnapChancePct = 6, weaponDropPct = 42, armorDropPct = 58,
+            foodWaterWeight = 3, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 2, ammoWeight = 2,
+            lootTheme = LootTheme.CIVIL
+        ),
+        ExpeditionZoneState(
+            "tienda_ropa", "Tienda de Ropa Galería 86", "ALTA Ropa Civil (5 espacios)",
+            "Percheros volcados con chaquetas, gorras, pantalones cargo, botas y guantes de cuero.",
+            danger = 1, kidnapChancePct = 7, weaponDropPct = 28, armorDropPct = 82,
+            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 1,
+            lootTheme = LootTheme.CIVIL
         ),
         ExpeditionZoneState(
             "supermercado", "Supermercado Sol-84", "MUCHA Comida y Agua",
             "Pasillos oscuros disputados por carroñeros hambrientos; raciones escondidas en cámaras frías.",
-            danger = 1, kidnapChancePct = 8, weaponDropPct = 8, armorDropPct = 12,
-            foodWaterWeight = 8, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1
+            danger = 1, kidnapChancePct = 8, weaponDropPct = 28, armorDropPct = 42,
+            foodWaterWeight = 8, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1,
+            lootTheme = LootTheme.CIVIL
         ),
         ExpeditionZoneState(
             "clinica_dental", "Clínica Dental Sonrisa", "Pastillas de Yodo y Botiquines",
             "Consultorios pequeños con gasas estériles, frascos de yodo y algún errante encerrado.",
-            danger = 1, kidnapChancePct = 7, weaponDropPct = 8, armorDropPct = 15,
-            foodWaterWeight = 1, medWeight = 4, stressItemWeight = 5, energyScrapWeight = 1, ammoWeight = 1
+            danger = 1, kidnapChancePct = 7, weaponDropPct = 26, armorDropPct = 48,
+            foodWaterWeight = 1, medWeight = 4, stressItemWeight = 5, energyScrapWeight = 1, ammoWeight = 1,
+            lootTheme = LootTheme.MEDICO
         ),
         ExpeditionZoneState(
             "tienda_mascotas", "Tienda de Mascotas Patitas-86", "Alimento de Mascota y Víveres",
             "Jaulas abiertas, sacos de croquetas sellados, correas tácticas y mascotas asustadas entre estantes.",
-            danger = 1, kidnapChancePct = 7, weaponDropPct = 8, armorDropPct = 16,
-            foodWaterWeight = 3, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 1
+            danger = 1, kidnapChancePct = 7, weaponDropPct = 26, armorDropPct = 46,
+            foodWaterWeight = 3, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 1,
+            lootTheme = LootTheme.CIVIL
         ),
         ExpeditionZoneState(
-            "farmacia", "Farmacia El Faro", "Botiquines y Antibióticos",
+            "farmacia", "Farmacia El Faro", "Botiquines, Yodo y Equipo NBQ",
             "Estanterías rotas con fármacos valiosos bajo cristales y charcos infectados.",
-            danger = 2, kidnapChancePct = 10, weaponDropPct = 9, armorDropPct = 15,
-            foodWaterWeight = 1, medWeight = 7, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1
+            danger = 2, kidnapChancePct = 10, weaponDropPct = 30, armorDropPct = 52,
+            foodWaterWeight = 1, medWeight = 7, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1,
+            lootTheme = LootTheme.MEDICO
         ),
         ExpeditionZoneState(
             "potabilizadora", "Planta Potabilizadora", "Agua Limpia y Chatarra",
             "Depósitos de cloro y bombas sumergidas donde el eco atrae a caminantes húmedos.",
-            danger = 2, kidnapChancePct = 10, weaponDropPct = 10, armorDropPct = 16,
-            foodWaterWeight = 6, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 5, ammoWeight = 1
+            danger = 2, kidnapChancePct = 10, weaponDropPct = 34, armorDropPct = 50,
+            foodWaterWeight = 6, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 5, ammoWeight = 1,
+            lootTheme = LootTheme.INDUSTRIAL
         ),
         ExpeditionZoneState(
             "ferreteria", "Bodega de Ferretería", "Chatarra y Armas Cuerpo a Cuerpo",
-            "Estantes metálicos llenos de palancas, clavos, baterías y láminas para reforzar puertas.",
-            danger = 2, kidnapChancePct = 11, weaponDropPct = 24, armorDropPct = 20,
-            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 7, ammoWeight = 2
+            "Estantes metálicos llenos de palancas, clavos, cascos de obra y láminas para reforzar puertas.",
+            danger = 2, kidnapChancePct = 11, weaponDropPct = 62, armorDropPct = 56,
+            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 7, ammoWeight = 2,
+            lootTheme = LootTheme.INDUSTRIAL
         ),
         ExpeditionZoneState(
             "musica_cine", "Tienda de Casetes y Cine", "Pastillas de Yodo y Reliquias",
             "Casetes de los 80, proyectores, walkmans y botiquines antirradiación olvidados en la cabina.",
-            danger = 2, kidnapChancePct = 10, weaponDropPct = 10, armorDropPct = 18,
-            foodWaterWeight = 2, medWeight = 1, stressItemWeight = 8, energyScrapWeight = 2, ammoWeight = 1
+            danger = 2, kidnapChancePct = 10, weaponDropPct = 32, armorDropPct = 52,
+            foodWaterWeight = 2, medWeight = 1, stressItemWeight = 8, energyScrapWeight = 2, ammoWeight = 1,
+            lootTheme = LootTheme.CIVIL
         ),
         ExpeditionZoneState(
-            "metro", "Túnel del Metro 86", "Chatarra, Mochilas y Armas",
+            "metro", "Túnel del Metro 86", "Chatarra, Ropa y Armas",
             "Vagones descarrilados sin luz donde acechan corredores en absoluta penumbra.",
-            danger = 3, kidnapChancePct = 14, weaponDropPct = 22, armorDropPct = 26,
-            foodWaterWeight = 2, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 5, ammoWeight = 3
+            danger = 3, kidnapChancePct = 14, weaponDropPct = 58, armorDropPct = 64,
+            foodWaterWeight = 2, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 5, ammoWeight = 3,
+            lootTheme = LootTheme.SUPERVIVENCIA
         ),
         ExpeditionZoneState(
-            "subestacion", "Subestación y Taller", "Chatarra Pesada y Blindaje",
+            "subestacion", "Subestación y Taller", "Chatarra Pesada y Blindaje de Obra",
             "Piezas metálicas, condensadores y herramientas vigiladas por errantes irradiados.",
-            danger = 3, kidnapChancePct = 14, weaponDropPct = 18, armorDropPct = 24,
-            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 8, ammoWeight = 2
+            danger = 3, kidnapChancePct = 14, weaponDropPct = 52, armorDropPct = 64,
+            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 8, ammoWeight = 2,
+            lootTheme = LootTheme.INDUSTRIAL
         ),
         ExpeditionZoneState(
-            "ambulancias", "Depósito de Ambulancias", "Cirugía de Urgencia y Suero",
+            "tienda_militar", "Tienda Militar Excedentes Bravo", "ALTO Equipo Militar y Armas",
+            "Vitrinas forzadas con cascos tácticos, chalecos Kevlar, pantalones blindados, botas y rifles.",
+            danger = 3, kidnapChancePct = 15, weaponDropPct = 68, armorDropPct = 78,
+            foodWaterWeight = 1, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 3, ammoWeight = 6,
+            lootTheme = LootTheme.MILITAR
+        ),
+        ExpeditionZoneState(
+            "ambulancias", "Depósito de Ambulancias", "Cirugía de Urgencia y Equipo NBQ",
             "Vehículos volcados con maletines médicos sellados y camillas manchadas de sangre fresca.",
-            danger = 3, kidnapChancePct = 16, weaponDropPct = 14, armorDropPct = 22,
-            foodWaterWeight = 1, medWeight = 8, stressItemWeight = 2, energyScrapWeight = 2, ammoWeight = 2
+            danger = 3, kidnapChancePct = 16, weaponDropPct = 38, armorDropPct = 56,
+            foodWaterWeight = 1, medWeight = 8, stressItemWeight = 2, energyScrapWeight = 2, ammoWeight = 2,
+            lootTheme = LootTheme.MEDICO
         ),
         ExpeditionZoneState(
-            "hospital", "Hospital Santa Bruma (UCI)", "Antibióticos y Cirugía Crítica",
+            "hospital", "Hospital Santa Bruma (UCI)", "Antibióticos y Máscaras NBQ",
             "El origen del brote: pasillos infestados de ácidos donde toda incursión deja cicatrices.",
-            danger = 3, kidnapChancePct = 17, weaponDropPct = 14, armorDropPct = 22,
-            foodWaterWeight = 1, medWeight = 9, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 2
+            danger = 3, kidnapChancePct = 17, weaponDropPct = 42, armorDropPct = 58,
+            foodWaterWeight = 1, medWeight = 9, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 2,
+            lootTheme = LootTheme.MEDICO
         ),
         ExpeditionZoneState(
             "bomberos", "Cuartel de Bomberos N.º 4", "Equipos Ignífugos, Hachas y Chatarra",
             "Parque de camiones abandonado; las sirenas atascadas atraen rondas constantes.",
-            danger = 4, kidnapChancePct = 18, weaponDropPct = 26, armorDropPct = 34,
-            foodWaterWeight = 1, medWeight = 3, stressItemWeight = 1, energyScrapWeight = 6, ammoWeight = 3
+            danger = 4, kidnapChancePct = 18, weaponDropPct = 64, armorDropPct = 72,
+            foodWaterWeight = 1, medWeight = 3, stressItemWeight = 1, energyScrapWeight = 6, ammoWeight = 3,
+            lootTheme = LootTheme.INDUSTRIAL
         ),
         ExpeditionZoneState(
-            "torre_radio", "Torre de Radio FM-86", "Chatarra, Pistas y Equipo",
+            "torre_radio", "Torre de Radio FM-86", "Chatarra, Pistas y Equipo Táctico",
             "Azotea batida por estática y bandidos irradiados que controlan los repetidores de onda.",
-            danger = 4, kidnapChancePct = 18, weaponDropPct = 24, armorDropPct = 28,
-            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 3, energyScrapWeight = 6, ammoWeight = 4
+            danger = 4, kidnapChancePct = 18, weaponDropPct = 60, armorDropPct = 68,
+            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 3, energyScrapWeight = 6, ammoWeight = 4,
+            lootTheme = LootTheme.POLICIAL
         ),
         ExpeditionZoneState(
-            "armeria", "Armería El Calibre", "Munición Pesada y Rifles",
+            "armeria", "Armería El Calibre", "ALTA Munición Pesada y Rifles",
             "Cajas fuertes medio forzadas entre trampas caseras de saqueadores.",
-            danger = 4, kidnapChancePct = 20, weaponDropPct = 38, armorDropPct = 26,
-            foodWaterWeight = 0, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 3, ammoWeight = 9
+            danger = 4, kidnapChancePct = 20, weaponDropPct = 78, armorDropPct = 64,
+            foodWaterWeight = 0, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 3, ammoWeight = 9,
+            lootTheme = LootTheme.POLICIAL
         ),
         ExpeditionZoneState(
-            "comisaria", "Comisaría Distrito 7", "Armas, Munición y Chalecos",
+            "comisaria", "Comisaría Distrito 7", "Armas, Munición y Chalecos Policiales",
             "Asaltantes armados custodian la bóveda de armas y las taquillas tácticas.",
-            danger = 4, kidnapChancePct = 21, weaponDropPct = 36, armorDropPct = 34,
-            foodWaterWeight = 1, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 7
+            danger = 4, kidnapChancePct = 21, weaponDropPct = 76, armorDropPct = 74,
+            foodWaterWeight = 1, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 7,
+            lootTheme = LootTheme.POLICIAL
         ),
         ExpeditionZoneState(
-            "base_militar", "Base Militar Cero", "Armas Épicas y Blindaje Pesado",
-            "Matadero letal con patrullas y minas; entrar en niveles altos deja heridas seguras.",
-            danger = 5, kidnapChancePct = 28, weaponDropPct = 50, armorDropPct = 46,
-            foodWaterWeight = 2, medWeight = 3, stressItemWeight = 1, energyScrapWeight = 4, ammoWeight = 8
+            "base_militar", "Base Militar Cero", "Armas Épicas y Blindaje Militar",
+            "Matadero letal con patrullas y minas; contiene la mayor reserva de corazas y rifles militares.",
+            danger = 5, kidnapChancePct = 28, weaponDropPct = 86, armorDropPct = 84,
+            foodWaterWeight = 2, medWeight = 3, stressItemWeight = 1, energyScrapWeight = 4, ammoWeight = 8,
+            lootTheme = LootTheme.MILITAR
         )
     )
 
@@ -212,13 +243,56 @@ object GameCatalog {
         ShelterRoomState("taller_armas", "Taller de Armas", "+8% daño del grupo y menos costo al mejorar armas.", 1, 5),
         ShelterRoomState("enfermeria", "Enfermería", "Cura HP y reduce riesgo de infección cada amanecer.", 1, 5),
         ShelterRoomState("huerto", "Huerto Interior", "Produce comida y agua extra al amanecer.", 1, 5),
-        ShelterRoomState("generador", "Generador Eléctrico", "Ahorra energía y reduce penalizaciones de apagón.", 1, 5),
-        ShelterRoomState("sala_descanso", "Sala de Descanso", "Mejora descanso y alivia estrés diario de los 4 sobrevivientes.", 1, 5)
+        ShelterRoomState("generador", "Generador Eléctrico", "Alimentación estable y luces perimetrales contra la horda.", 1, 5),
+        ShelterRoomState("sala_descanso", "Sala de Descanso", "Descontaminación leve: reduce radiación cada amanecer.", 1, 5)
     )
 
     fun weaponById(id: String): WeaponDef = weapons.firstOrNull { it.id == id } ?: weapons.first()
     fun armorById(id: String): ArmorDef = armors.firstOrNull { it.id == id } ?: armors.first()
     fun zoneById(id: String): ExpeditionZoneState = expeditionZones.firstOrNull { it.id == id } ?: expeditionZones.first()
+
+    /**
+     * Picks a weapon respecting the zone's thematic pool 80% of the time (or 100% when guaranteedTheme = true).
+     */
+    fun pickThematicWeapon(
+        zoneTheme: LootTheme,
+        maxDanger: Int,
+        random: Random = Random.Default,
+        allowCrossThemePct: Int = 20
+    ): WeaponDef {
+        val dangerCap = maxDanger.coerceIn(1, 5)
+        val eligible = weapons.filter { it.minZoneDanger <= dangerCap }.ifEmpty { weapons }
+        val themed = eligible.filter { it.theme == zoneTheme }
+        val pool = if (themed.isNotEmpty() && random.nextInt(100) >= allowCrossThemePct) {
+            themed
+        } else {
+            eligible
+        }
+        return pool.random(random)
+    }
+
+    /**
+     * Picks an armor piece across all 5 slots respecting the zone's thematic pool 80% of the time.
+     */
+    fun pickThematicArmor(
+        zoneTheme: LootTheme,
+        maxDanger: Int,
+        random: Random = Random.Default,
+        allowCrossThemePct: Int = 20
+    ): ArmorDef {
+        val dangerCap = maxDanger.coerceIn(1, 5)
+        val eligible = armors.filter { it.minZoneDanger <= dangerCap }.ifEmpty { armors }
+        val themed = eligible.filter { it.theme == zoneTheme }
+        val usePool = if (themed.isNotEmpty() && random.nextInt(100) >= allowCrossThemePct) {
+            themed
+        } else {
+            eligible
+        }
+        // Balance slot variety so Cabeza, Torso, Pantalón, Calzado y Guantes all appear evenly
+        val slots = usePool.map { it.slot }.distinct()
+        val chosenSlot = slots.random(random)
+        return usePool.filter { it.slot == chosenSlot }.random(random)
+    }
 
     fun chapterTitle(night: Int): String = when {
         night <= 10 -> "CAP. I · Búnker Bajo Sitio (N.1–10)"

@@ -693,7 +693,7 @@ fun EquipmentScreen(
                                         Text("¡MASCOTA ENCONTRADA! (${offer.rarity.label.uppercase()})", color = rColor, fontWeight = FontWeight.Bold)
                                         Text("${offer.species.speciesName} — ${offer.storyText}", color = ParchmentText, style = MaterialTheme.typography.bodySmall)
                                         Text(
-                                            "ATQ+${offer.bonusAtq} · DEF+${offer.bonusDef} · Anti-Estrés+${offer.bonusAntiStress} · Botín+${offer.bonusLoot}%",
+                                            "ATQ+${offer.bonusAtq} · DEF+${offer.bonusDef} · Res.Rad+${offer.bonusAntiStress}Sv · Botín+${offer.bonusLoot}%",
                                             color = PhosphorMint,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold
@@ -753,7 +753,7 @@ fun EquipmentScreen(
                                         )
                                         Text(pet.species.abilityDesc, color = ParchmentText, style = MaterialTheme.typography.bodySmall)
                                         Text(
-                                            "ATQ+${pet.bonusAtq} · DEF+${pet.bonusDef} · Anti-Estrés+${pet.bonusAntiStress} · Botín+${pet.bonusLoot}%",
+                                            "ATQ+${pet.bonusAtq} · DEF+${pet.bonusDef} · Res.Rad+${pet.bonusAntiStress}Sv · Botín+${pet.bonusLoot}%",
                                             color = PhosphorMint,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold

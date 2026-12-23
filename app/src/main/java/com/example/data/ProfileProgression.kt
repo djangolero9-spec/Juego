@@ -136,7 +136,7 @@ object ProfileProgression {
             ?: return profile to "No posees esa arma."
         if (owned.upgradeLevel >= MAX_ITEM_UPGRADE) return profile to "Ya está al máximo (+$MAX_ITEM_UPGRADE)."
         val cost = weaponUpgradeCost(owned)
-        if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra personal."
+        if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra."
         val updated = owned.copy(upgradeLevel = owned.upgradeLevel + 1)
         return profile.copy(
             personalScrap = profile.personalScrap - cost,
@@ -207,7 +207,7 @@ object ProfileProgression {
             ?: return profile to "No posees esa pieza."
         if (owned.upgradeLevel >= MAX_ITEM_UPGRADE) return profile to "Ya está al máximo (+$MAX_ITEM_UPGRADE)."
         val cost = armorUpgradeCost(owned)
-        if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra personal."
+        if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra."
         val updated = owned.copy(
             upgradeLevel = owned.upgradeLevel + 1,
             duplicates = (owned.duplicates - if (owned.duplicates > 0) 1 else 0).coerceAtLeast(0)
@@ -297,7 +297,7 @@ object ProfileProgression {
         val pet = profile.ownedPet ?: return profile to "Aún no tienes mascota."
         if (pet.level >= 10) return profile to "${pet.customName} ya está al nivel máximo (10)."
         val cost = pet.level * 28
-        if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra personal."
+        if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra."
         val next = pet.copy(
             level = pet.level + 1,
             bonusAtq = pet.bonusAtq + 2,

@@ -660,7 +660,7 @@ fun ConsoleGameScreen(
                                                                 modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("action_explore_toggle_button")
                                                             ) {
                                                                 Text(
-                                                                    if (explorePanelExpanded) "Ocultar Zonas ▲" else "Explorar Exterior ▼\n17 zonas × 5 Nv.",
+                                                                    if (explorePanelExpanded) "Ocultar Zonas ▲" else "Explorar Exterior ▼\n19 zonas × 5 Nv.",
                                                                     fontSize = 10.sp,
                                                                     fontWeight = FontWeight.Bold
                                                                 )
@@ -707,7 +707,11 @@ fun ConsoleGameScreen(
                                                                     Text(zone.name, color = ParchmentText, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                                     Text("Base ${"★".repeat(zone.danger)} · Nv.${state.selectedExploreTier}", color = if (zone.danger >= 4 || state.selectedExploreTier >= 4) NeonCoral else NixieAmber, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                                 }
+                                                                val tierDropFactor = 1.0f + (state.selectedExploreTier - 1) * 0.12f
+                                                                val wPct = (zone.weaponDropPct * tierDropFactor).toInt().coerceAtMost(98)
+                                                                val aPct = (zone.armorDropPct * tierDropFactor).toInt().coerceAtMost(98)
                                                                 Text(zone.desc, color = MutedAshText, style = MaterialTheme.typography.bodySmall)
+                                                                Text("${zone.lootTheme.label} · Arma ~$wPct% · Equipo ~$aPct%", color = RadioCyan, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                                                                 Text("${zone.focusTag} · Secuestro ~${zone.kidnapChancePct + (state.selectedExploreTier - 1) * 4}%", color = PhosphorMint, style = MaterialTheme.typography.labelSmall)
                                                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                                     Button(
