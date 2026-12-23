@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -10,9 +11,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.GameCatalog
+import com.example.data.RoleId
 import com.example.ui.components.AudioToggleRow
 import com.example.ui.components.StaticBunkerBackdrop
 import com.example.ui.theme.*
@@ -30,8 +33,9 @@ import com.example.vm.GameUiState
 @Composable
 fun TitleScreen(
     state: GameUiState,
-    onContinueRun: () -> Unit,
-    onPlaySolo: () -> Unit,
+    onContinueSlot: (String) -> Unit,
+    onDeleteSlot: (String) -> Unit,
+    onStartNewCampaign: (roomName: String, role: RoleId, betrayalEnabled: Boolean) -> Unit,
     onHostOnline: () -> Unit,
     onJoinOnline: () -> Unit,
     onHostWifi: () -> Unit,
@@ -42,10 +46,134 @@ fun TitleScreen(
     modifier: Modifier = Modifier
 ) {
     val prof = state.profile
-    val saved = state.savedRunSummary
     val roleColor = Color(prof.roleId.accentHex)
     val eqW = prof.ownedWeapons.firstOrNull { it.weaponId == prof.equippedWeaponId } ?: prof.ownedWeapons.firstOrNull()
     val wName = eqW?.let { GameCatalog.weaponById(it.weaponId).name } ?: "Sin arma"
+
+    var showNewCampaignModal by remember { mutableStateOf(false) }
+    var newRoomName by remember(prof.alias) { mutableStateOf("${prof.alias}-Búnker") }
+    var selectedNewRole by remember(prof.roleId) { mutableStateOf(prof.roleId) }
+    var newBetrayalEnabled by remember { mutableStateOf(true) }
+
+    if (showNewCampaignModal) {
+        AlertDialog(
+            onDismissRequest = { showNewCampaignModal = false },
+            containerColor = CrtSurface,
+            title = {
+                Text(
+                    "NUEVA CAMPAÑA (CLASE FIJA)",
+                    color = NixieAmber,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        "Tu clase quedará bloqueada durante toda esta campaña. Crea otra ranura si quieres probar otro rol.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedAshText
+                    )
+                    OutlinedTextField(
+                        value = newRoomName,
+                        onValueChange = { newRoomName = it.take(20) },
+                        label = { Text("Nombre del búnker") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("new_campaign_name_input")
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Permitir robos/sabotaje por discordia",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ParchmentText,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = newBetrayalEnabled,
+                            onCheckedChange = { newBetrayalEnabled = it }
+                        )
+                    }
+                    Text(
+                        "ELIGE TU CLASE INICIAL (4 SOBREVIVIENTES)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = PhosphorMint,
+                        fontWeight = FontWeight.Bold
+                    )
+                    RoleId.entries.forEach { role ->
+                        val active = selectedNewRole == role
+                        val rColor = Color(role.accentHex)
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (active) rColor.copy(alpha = 0.16f) else CrtSurfaceElevated,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(
+                                    width = if (active) 2.dp else 1.dp,
+                                    color = if (active) rColor else CrtBorder,
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .clickable { selectedNewRole = role }
+                                .testTag("pick_campaign_role_${role.name.lowercase()}")
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        "${role.displayName} [${role.shortCode}]",
+                                        color = rColor,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                    if (active) {
+                                        Icon(Icons.Default.CheckCircle, contentDescription = "Seleccionado", tint = rColor, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                                Text(role.activeSkillName + ": " + role.activeSkillDesc, color = ParchmentText, style = MaterialTheme.typography.labelSmall)
+                                Text(role.passiveDesc, color = MutedAshText, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showNewCampaignModal = false
+                        onStartNewCampaign(newRoomName, selectedNewRole, newBetrayalEnabled)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = NixieAmber, contentColor = PureInk),
+                    modifier = Modifier.height(48.dp).testTag("confirm_new_campaign_button")
+                ) {
+                    Text("INICIAR DÍA 1", fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showNewCampaignModal = false },
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Text("CANCELAR", color = MutedAshText)
+                }
+            }
+        )
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         StaticBunkerBackdrop(
@@ -90,7 +218,7 @@ fun TitleScreen(
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
@@ -115,13 +243,13 @@ fun TitleScreen(
                     letterSpacing = 8.sp
                 )
                 Text(
-                    text = "8 sobrevivientes en un búnker fijo. Consola narrativa en vivo, rescates, botín y defensa nocturna por turnos.",
+                    text = "4 sobrevivientes encerrados en un búnker de 1986. Dilemas crudos, afinidad o discordia, 10 zonas por niveles y asedio nocturno por turnos.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = ParchmentText.copy(alpha = 0.85f)
+                    color = ParchmentText.copy(alpha = 0.86f)
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(14.dp))
 
             // Luminous Survivor Dossier Card
             Surface(
@@ -184,24 +312,101 @@ fun TitleScreen(
             Spacer(Modifier.height(14.dp))
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (saved != null) {
-                    Button(
-                        onClick = onContinueRun,
-                        colors = ButtonDefaults.buttonColors(containerColor = PhosphorMint, contentColor = PureInk),
-                        shape = RoundedCornerShape(12.dp),
+                // Multi-Slot Saved Campaigns
+                if (state.savedCampaigns.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = CrtSurface.copy(alpha = 0.90f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("continue_run_button")
+                            .border(1.dp, PhosphorMint.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
                     ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("CONTINUAR NOCHE ${saved.nightNumber}/50", fontWeight = FontWeight.Bold)
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "CAMPAÑAS GUARDADAS (${state.savedCampaigns.size})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = PhosphorMint,
+                                fontWeight = FontWeight.Bold
+                            )
+                            state.savedCampaigns.take(5).forEach { slot ->
+                                val slotRoleColor = Color(slot.lockedRoleId.accentHex)
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = CrtSurfaceElevated,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(1.dp, slotRoleColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Text(
+                                                    slot.roomName,
+                                                    color = ParchmentText,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f, fill = false)
+                                                )
+                                                Surface(
+                                                    shape = RoundedCornerShape(5.dp),
+                                                    color = slotRoleColor.copy(alpha = 0.2f)
+                                                ) {
+                                                    Text(
+                                                        slot.lockedRoleId.shortCode,
+                                                        color = slotRoleColor,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                "Noche ${slot.nightNumber}/50 · ${slot.livingCount}/4 vivos · ${slot.lockedRoleId.displayName}",
+                                                color = MutedAshText,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                        Button(
+                                            onClick = { onContinueSlot(slot.id) },
+                                            colors = ButtonDefaults.buttonColors(containerColor = PhosphorMint, contentColor = PureInk),
+                                            contentPadding = PaddingValues(horizontal = 12.dp),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier.height(48.dp).testTag("continue_slot_${slot.id}")
+                                        ) {
+                                            Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(if (slot.runEnded) "VER" else "SEGUIR", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        }
+                                        IconButton(
+                                            onClick = { onDeleteSlot(slot.id) },
+                                            modifier = Modifier.testTag("delete_slot_${slot.id}")
+                                        ) {
+                                            Icon(Icons.Default.DeleteOutline, contentDescription = "Borrar campaña", tint = NeonCoral)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
                 Button(
-                    onClick = onPlaySolo,
+                    onClick = { showNewCampaignModal = true },
                     colors = ButtonDefaults.buttonColors(containerColor = NixieAmber, contentColor = PureInk),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -211,10 +416,10 @@ fun TitleScreen(
                 ) {
                     Icon(Icons.Default.Terminal, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("NUEVA PARTIDA (SOLO + 7)", fontWeight = FontWeight.Bold)
+                    Text("NUEVA CAMPAÑA (4 SOBREVIVIENTES)", fontWeight = FontWeight.Bold)
                 }
 
-                // Online Cloud Rooms (Free Internet Multiplayer!)
+                // Online Cloud Rooms
                 Surface(
                     shape = RoundedCornerShape(14.dp),
                     color = CrtSurface.copy(alpha = 0.88f),
@@ -229,7 +434,7 @@ fun TitleScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.Public, contentDescription = null, tint = RadioCyan, modifier = Modifier.size(16.dp))
                             Text(
-                                "SALAS POR INTERNET (GRATIS · CÓDIGO)",
+                                "SALAS POR INTERNET (HASTA 4 HUMANOS)",
                                 color = RadioCyan,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold
@@ -262,7 +467,7 @@ fun TitleScreen(
                     }
                 }
 
-                // Local Wi-Fi LAN option kept for offline play
+                // Local Wi-Fi LAN
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = onHostWifi,

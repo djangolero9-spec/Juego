@@ -19,6 +19,10 @@ class GameRepository(private val dao: GameDao) {
     }
 
     val latestRunSummaryFlow: Flow<SavedRunEntity?> = dao.observeLatestRun()
+    val allRunsFlow: Flow<List<SavedRunEntity>> = dao.observeAllRuns()
+
+    fun decodeRunSnapshot(json: String): RunSnapshot? =
+        runCatching { runAdapter.fromJson(json) }.getOrNull()
 
     suspend fun loadOrCreateProfile(): PlayerProfileState {
         val existing = dao.getProfile()
@@ -59,6 +63,13 @@ class GameRepository(private val dao: GameDao) {
         val entity = dao.getLatestRun() ?: return null
         return runCatching { runAdapter.fromJson(entity.runJson) }.getOrNull()
     }
+
+    suspend fun loadRunById(id: String): RunSnapshot? {
+        val entity = dao.getRunById(id) ?: return null
+        return runCatching { runAdapter.fromJson(entity.runJson) }.getOrNull()
+    }
+
+    suspend fun deleteRun(id: String) = dao.deleteRunById(id)
 
     suspend fun clearRuns() = dao.clearRuns()
 }

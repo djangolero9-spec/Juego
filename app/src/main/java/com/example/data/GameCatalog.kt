@@ -2,7 +2,16 @@ package com.example.data
 
 object GameCatalog {
 
-    const val TOTAL_SURVIVORS = 8
+    const val TOTAL_SURVIVORS = 4
+
+    val prologueSections: List<Pair<String, String>> = listOf(
+        "OCTUBRE 1986 · EL SILENCIO EN FM-86" to
+            "A las 03:40 de la madrugada la señal de emergencia estatal se cortó entre chirridos metálicos. En menos de seis horas las sirenas dejaron paso a incendios y estampidas en cada avenida.",
+        "EL CIERRE DEL BÚNKER FIJO" to
+            "Cuatro desconocidos alcanzaron este sótano blindado antes de que cayera el portón hidráulico. Nadie confía del todo en nadie todavía, y las raciones apenas alcanzan para empezar.",
+        "CINCUENTA NOCHES POR DELANTE" to
+            "Cada jornada exige sangre fría: enfrentar dilemas crudos, racionar agua y munición, decidir si arriesgas la piel en incursiones de Nivel 1 a 5 y sobrevivir al asedio nocturno. Lo que rompas con tus compañeros hoy puede costarte una puñalada mañana."
+    )
 
     val weapons: List<WeaponDef> = listOf(
         // Starters (common basics — players must explore to find stronger weapons!)
@@ -54,44 +63,62 @@ object GameCatalog {
     val expeditionZones: List<ExpeditionZoneState> = listOf(
         ExpeditionZoneState(
             "residencial", "Barrio Residencial", "Equilibrada (un poco de todo)",
-            "Casas cerradas con comida, ropa, alguna arma básica y mascotas perdidas.",
-            danger = 1, kidnapChancePct = 5, weaponDropPct = 22, armorDropPct = 30,
+            "Casas saqueadas con víveres escasos, ropa útil y mascotas perdidas entre escombros.",
+            danger = 1, kidnapChancePct = 6, weaponDropPct = 14, armorDropPct = 20,
             foodWaterWeight = 3, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 2, ammoWeight = 2
         ),
         ExpeditionZoneState(
             "supermercado", "Supermercado Sol-84", "MUCHA Comida y Agua",
-            "Pasillos oscuros con estanterías saqueadas pero todavía provisiones vitales.",
-            danger = 1, kidnapChancePct = 7, weaponDropPct = 10, armorDropPct = 15,
+            "Pasillos oscuros disputados por carroñeros hambrientos; raciones escondidas en cámaras frías.",
+            danger = 1, kidnapChancePct = 8, weaponDropPct = 8, armorDropPct = 12,
             foodWaterWeight = 7, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1
         ),
         ExpeditionZoneState(
+            "farmacia", "Farmacia El Faro", "Botiquines y Antibióticos",
+            "Estanterías rotas con fármacos valiosos bajo cristales y charcos infectados.",
+            danger = 2, kidnapChancePct = 10, weaponDropPct = 8, armorDropPct = 14,
+            foodWaterWeight = 1, medWeight = 6, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1
+        ),
+        ExpeditionZoneState(
             "musica_cine", "Tienda de Casetes y Cine", "Anti-Estrés / Cordura",
-            "Casetes de los 80, libros, café y calmantes para evitar la locura del grupo.",
-            danger = 2, kidnapChancePct = 9, weaponDropPct = 12, armorDropPct = 24,
+            "Casetes de los 80, proyectores, alcohol y calmantes para contener la locura.",
+            danger = 2, kidnapChancePct = 10, weaponDropPct = 10, armorDropPct = 18,
             foodWaterWeight = 2, medWeight = 1, stressItemWeight = 8, energyScrapWeight = 2, ammoWeight = 1
         ),
         ExpeditionZoneState(
+            "metro", "Túnel del Metro 86", "Chatarra, Mochilas y Armas",
+            "Vagones descarrilados sin luz donde acechan corredores en absoluta penumbra.",
+            danger = 3, kidnapChancePct = 14, weaponDropPct = 20, armorDropPct = 24,
+            foodWaterWeight = 2, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 5, ammoWeight = 3
+        ),
+        ExpeditionZoneState(
             "subestacion", "Subestación y Taller", "Energía y Chatarra",
-            "Baterías industriales, piezas metálicas y herramientas para mejorar el búnker.",
-            danger = 3, kidnapChancePct = 12, weaponDropPct = 20, armorDropPct = 28,
+            "Baterías industriales, piezas metálicas y herramientas vigiladas por errantes.",
+            danger = 3, kidnapChancePct = 14, weaponDropPct = 16, armorDropPct = 22,
             foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 8, ammoWeight = 2
         ),
         ExpeditionZoneState(
-            "hospital", "Hospital Santa Bruma", "Antibióticos y Botiquines",
-            "Zona crítica llena de infectados ácidos, pero única fuente abundante de antibióticos.",
-            danger = 3, kidnapChancePct = 14, weaponDropPct = 14, armorDropPct = 22,
-            foodWaterWeight = 1, medWeight = 8, stressItemWeight = 3, energyScrapWeight = 1, ammoWeight = 2
+            "hospital", "Hospital Santa Bruma", "Antibióticos y Cirugía Crítica",
+            "Pabellones infestados de infectados ácidos; sangre garantizada por cada frasco rescatado.",
+            danger = 3, kidnapChancePct = 16, weaponDropPct = 12, armorDropPct = 20,
+            foodWaterWeight = 1, medWeight = 8, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 2
         ),
         ExpeditionZoneState(
-            "comisaria", "Comisaría Distrito 7", "Armas, Munición y Equipo",
-            "Asaltantes armados patrullan la bóveda de armas y los chalecos antibalas.",
-            danger = 4, kidnapChancePct = 18, weaponDropPct = 48, armorDropPct = 42,
+            "torre_radio", "Torre de Radio FM-86", "Energía, Pistas y Equipo",
+            "Azotea batida por estática y bandidos que controlan los repetidores de onda.",
+            danger = 4, kidnapChancePct = 18, weaponDropPct = 24, armorDropPct = 28,
+            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 3, energyScrapWeight = 6, ammoWeight = 4
+        ),
+        ExpeditionZoneState(
+            "comisaria", "Comisaría Distrito 7", "Armas, Munición y Chalecos",
+            "Asaltantes armados custodian la bóveda de armas y las taquillas tácticas.",
+            danger = 4, kidnapChancePct = 20, weaponDropPct = 36, armorDropPct = 32,
             foodWaterWeight = 1, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 7
         ),
         ExpeditionZoneState(
-            "base_militar", "Base Militar Cero", "Armas Épicas y Blindaje",
-            "Extremadamente letal. Alto riesgo de secuestro o muerte, pero botín legendario.",
-            danger = 5, kidnapChancePct = 26, weaponDropPct = 65, armorDropPct = 58,
+            "base_militar", "Base Militar Cero", "Armas Épicas y Blindaje Pesado",
+            "Matadero letal con patrullas y minas; entrar en niveles altos deja heridas seguras.",
+            danger = 5, kidnapChancePct = 28, weaponDropPct = 48, armorDropPct = 44,
             foodWaterWeight = 2, medWeight = 3, stressItemWeight = 1, energyScrapWeight = 4, ammoWeight = 8
         )
     )
@@ -102,7 +129,7 @@ object GameCatalog {
         ShelterRoomState("enfermeria", "Enfermería", "Cura HP y reduce riesgo de infección cada amanecer.", 1, 5),
         ShelterRoomState("huerto", "Huerto Interior", "Produce comida y agua extra al amanecer.", 1, 5),
         ShelterRoomState("generador", "Generador Eléctrico", "Ahorra energía y reduce penalizaciones de apagón.", 1, 5),
-        ShelterRoomState("sala_descanso", "Sala de Descanso", "Baja estrés diario de los 8 sobrevivientes.", 1, 5)
+        ShelterRoomState("sala_descanso", "Sala de Descanso", "Mejora descanso y alivia estrés diario de los 4 sobrevivientes.", 1, 5)
     )
 
     fun weaponById(id: String): WeaponDef = weapons.firstOrNull { it.id == id } ?: weapons.first()

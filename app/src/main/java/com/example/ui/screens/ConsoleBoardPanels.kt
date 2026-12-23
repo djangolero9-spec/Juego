@@ -7,13 +7,16 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,11 +29,185 @@ import com.example.data.*
 import com.example.ui.components.CrtCard
 import com.example.ui.components.VitalBar
 import com.example.ui.theme.*
-import com.example.vm.DayStage
+
+@Composable
+fun ApocalypsePrologueOverlay(
+    roomName: String,
+    lockedRole: RoleId,
+    isClient: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        CrtCard(borderColor = NixieAmber, backgroundColor = CrtSurface) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "TRANSMISIÓN FM-86.0 · DÍA 1",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = RadioCyan,
+                    fontWeight = FontWeight.Bold
+                )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(lockedRole.accentHex).copy(alpha = 0.2f)
+                ) {
+                    Text(
+                        "${lockedRole.displayName} (FIJA)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(lockedRole.accentHex),
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
+            Text(
+                "REFUGIO $roomName · EL DÍA QUE CAYÓ LA RED",
+                style = MaterialTheme.typography.titleMedium,
+                color = NixieAmber,
+                fontWeight = FontWeight.Bold
+            )
+            GameCatalog.prologueSections.forEach { (heading, body) ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = heading,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = RadioCyan,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = body,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ParchmentText,
+                        lineHeight = 19.sp
+                    )
+                }
+            }
+            HorizontalDivider(color = CrtBorder)
+            Text(
+                "• 4 sobrevivientes encerrados · 10 zonas externas × 5 niveles de riesgo · Afinidad o sabotaje en cada decisión.",
+                style = MaterialTheme.typography.labelSmall,
+                color = PhosphorMint
+            )
+            Button(
+                onClick = onDismiss,
+                enabled = !isClient,
+                colors = ButtonDefaults.buttonColors(containerColor = NixieAmber, contentColor = PureInk),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp)
+                    .testTag("dismiss_prologue_button")
+            ) {
+                Icon(Icons.Default.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    if (isClient) "ESPERANDO AL ANFITRIÓN..." else "ENTRAR AL BÚNKER (DÍA 1)",
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun LiveSurvivorStatsStrip(
+    me: SurvivorState?,
+    avgAffinity: Int,
+    modifier: Modifier = Modifier
+) {
+    if (me == null) return
+    val medColor = Color(me.medicalStatus.hex)
+    val affLabel = ConsoleTurnEngine.affinityLabel(avgAffinity)
+    val affColor = when {
+        avgAffinity <= ConsoleTurnEngine.CRITICAL_DISCORD_THRESHOLD -> NeonCoral
+        avgAffinity < 0 -> NixieAmber
+        avgAffinity >= 30 -> PhosphorMint
+        else -> RadioCyan
+    }
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = CrtSurfaceElevated,
+        modifier = modifier
+            .fillMaxWidth()
+            .border(1.dp, CrtBorder, RoundedCornerShape(10.dp))
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${me.name} [${me.roleId.shortCode}] · ${me.medicalStatus.label}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = medColor,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "Afinidad grupo: $affLabel ($avgAffinity)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = affColor,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                MiniStatPill("HP", "${me.hp}/${me.maxHp}", if (me.hp < me.maxHp * 0.4f) NeonCoral else PhosphorMint, Modifier.weight(1f))
+                MiniStatPill("Ham", "${me.hunger}%", if (me.hunger < 35) NeonCoral else NixieAmber, Modifier.weight(1f))
+                MiniStatPill("Sed", "${me.thirst}%", if (me.thirst < 35) NeonCoral else RadioCyan, Modifier.weight(1f))
+                MiniStatPill("Est", "${me.stress}%", if (me.stress >= 70) NeonCoral else VhsViolet, Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniStatPill(
+    label: String,
+    value: String,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(7.dp),
+        color = CrtSurface,
+        modifier = modifier.border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(label, color = MutedAshText, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(value, color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        }
+    }
+}
 
 @Composable
 fun DayStageStepper(
     current: DayStage,
+    eventResolved: Boolean,
+    mainActionTaken: Boolean,
     onSelect: (DayStage) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -45,13 +222,24 @@ fun DayStageStepper(
     ) {
         DayStage.entries.forEach { stage ->
             val selected = stage == current
+            val unlocked = when (stage) {
+                DayStage.SITUACION -> true
+                DayStage.ACCION -> eventResolved
+                DayStage.CIERRE -> eventResolved && mainActionTaken
+            }
+            val done = when (stage) {
+                DayStage.SITUACION -> eventResolved
+                DayStage.ACCION -> mainActionTaken
+                DayStage.CIERRE -> false
+            }
             Surface(
                 shape = RoundedCornerShape(9.dp),
                 color = if (selected) NixieAmber else Color.Transparent,
                 modifier = Modifier
                     .weight(1f)
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 48.dp)
                     .clip(RoundedCornerShape(9.dp))
+                    .alpha(if (unlocked) 1f else 0.48f)
                     .clickable { onSelect(stage) }
                     .testTag("day_stage_${stage.name.lowercase()}")
             ) {
@@ -60,17 +248,96 @@ fun DayStageStepper(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (!unlocked) {
+                        Icon(Icons.Default.Lock, contentDescription = "Bloqueado", tint = MutedAshText, modifier = Modifier.size(12.dp))
+                        Spacer(Modifier.width(3.dp))
+                    } else if (done && !selected) {
+                        Icon(Icons.Default.Check, contentDescription = "Completado", tint = PhosphorMint, modifier = Modifier.size(13.dp))
+                        Spacer(Modifier.width(3.dp))
+                    }
                     Text(
                         text = "${stage.step}. ${stage.label}",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = if (selected) PureInk else MutedAshText,
+                        color = when {
+                            selected -> PureInk
+                            done -> PhosphorMint
+                            else -> MutedAshText
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+fun TierSelectorRow(
+    selectedTier: Int,
+    onSelectTier: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val tierColor = when (selectedTier) {
+        1 -> PhosphorMint
+        2 -> RadioCyan
+        3 -> NixieAmber
+        4 -> RadOchre
+        else -> NeonCoral
+    }
+    val tierDesc = when (selectedTier) {
+        1 -> "Nv.1 Exploración cauta: botín escaso (0.65×), daño mínimo."
+        2 -> "Nv.2 Incursión tensa: botín estándar (0.97×), daño asegurado."
+        3 -> "Nv.3 Asalto profundo: buen botín (1.44×), riesgo alto de infección."
+        4 -> "Nv.4 Zona roja: botín pesado (2.15×), emboscadas y heridas graves."
+        else -> "Nv.5 Infierno total: botín máximo (3.20×), peligro mortal."
+    }
+    CrtCard(borderColor = tierColor.copy(alpha = 0.65f), modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("DIFICULTAD DE EXPEDICIÓN", style = MaterialTheme.typography.labelSmall, color = tierColor, fontWeight = FontWeight.Bold)
+            Text("NIVEL $selectedTier/5", style = MaterialTheme.typography.labelSmall, color = ParchmentText, fontWeight = FontWeight.Bold)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            (1..5).forEach { t ->
+                val sel = selectedTier == t
+                val c = when (t) {
+                    1 -> PhosphorMint
+                    2 -> RadioCyan
+                    3 -> NixieAmber
+                    4 -> RadOchre
+                    else -> NeonCoral
+                }
+                Surface(
+                    shape = RoundedCornerShape(9.dp),
+                    color = if (sel) c else CrtSurfaceElevated,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .border(1.dp, if (sel) c else c.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
+                        .clickable { onSelectTier(t) }
+                        .testTag("explore_tier_$t")
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            "Nv.$t",
+                            color = if (sel) PureInk else c,
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
+        }
+        Text(tierDesc, style = MaterialTheme.typography.labelSmall, color = MutedAshText)
     }
 }
 
@@ -82,9 +349,6 @@ private data class SupplyTileSpec(
     val tint: Color
 )
 
-/**
- * Clean, compact 2-column supply grid replacing the old oversized oval buttons.
- */
 @Composable
 fun CompactSupplyPanel(
     run: RunSnapshot,
@@ -110,7 +374,7 @@ fun CompactSupplyPanel(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "SUMINISTROS · USAR O PEDIR",
+                "SUMINISTROS · USAR O PEDIR (LIBRE)",
                 style = MaterialTheme.typography.labelSmall,
                 color = NixieAmber,
                 fontWeight = FontWeight.Bold
@@ -129,7 +393,7 @@ fun CompactSupplyPanel(
                     selected = reqTargetId == null,
                     onClick = { onSelectTarget(null) },
                     label = { Text("Todos", maxLines = 1, fontSize = 11.sp) },
-                    modifier = Modifier.heightIn(min = 40.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
             items(teammates, key = { it.id }) { m ->
@@ -137,7 +401,7 @@ fun CompactSupplyPanel(
                     selected = reqTargetId == m.id,
                     onClick = { onSelectTarget(m.id) },
                     label = { Text(m.name.substringBefore(" "), maxLines = 1, fontSize = 11.sp) },
-                    modifier = Modifier.heightIn(min = 40.dp)
+                    modifier = Modifier.heightIn(min = 48.dp)
                 )
             }
         }
@@ -200,7 +464,7 @@ fun CompactSupplyPanel(
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 38.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("use_item_${spec.item.name.lowercase()}")
                                 ) {
                                     Text("Usar", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -212,7 +476,7 @@ fun CompactSupplyPanel(
                                     shape = RoundedCornerShape(8.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .heightIn(min = 38.dp)
+                                        .heightIn(min = 48.dp)
                                         .testTag("req_item_${spec.item.name.lowercase()}")
                                 ) {
                                     Text("Pedir", fontSize = 11.sp, color = NixieAmber, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -251,7 +515,7 @@ fun InlineRequestCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                req.kind.label,
+                if (req.kind == RequestKind.EXPEDICION_GRUPAL) "${req.kind.label} · Nv.${req.difficultyTier}" else req.kind.label,
                 style = MaterialTheme.typography.labelSmall,
                 color = accent,
                 fontWeight = FontWeight.Bold,
@@ -261,7 +525,7 @@ fun InlineRequestCard(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                text = if (canRespond) "TU TURNO" else "CONSULTANDO: $targetName",
+                text = if (canRespond) "TU RESPUESTA" else "CONSULTANDO: $targetName",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (canRespond) PhosphorMint else RadioCyan,
                 fontWeight = FontWeight.Bold,
@@ -289,7 +553,7 @@ fun InlineRequestCard(
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.weight(1f).height(48.dp).testTag("req_accept_${req.id}")
                 ) {
-                    Text("ACEPTAR", fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(if (req.kind == RequestKind.EXPEDICION_GRUPAL) "UNIRSE (+AFIN)" else "ACEPTAR", fontWeight = FontWeight.Bold, maxLines = 1)
                 }
                 OutlinedButton(
                     onClick = { onRespond(req.id, false) },
@@ -366,7 +630,6 @@ fun TacticalNightDeck(
             fillColor = NeonCoral
         )
 
-        // Primary Offensive Row
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NightActionButton(
                 title = "DISPARAR",
@@ -388,7 +651,6 @@ fun TacticalNightDeck(
             )
         }
 
-        // Skill Button with STRICT Cooldown & Energy Cost Display
         val skillSub = when {
             cooldown > 0 -> "Recarga: $cooldown ronda(s)"
             run.energy < energyCost -> "Falta energía ($energyCost req.)"
@@ -404,7 +666,6 @@ fun TacticalNightDeck(
             modifier = Modifier.fillMaxWidth().testTag("night_action_habilidad")
         )
 
-        // Compact Support Row
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             OutlinedButton(
                 onClick = { onNightAction(NightAction.CURAR) },
@@ -412,7 +673,7 @@ fun TacticalNightDeck(
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 border = BorderStroke(1.dp, if (run.medkits > 0) PhosphorMint else CrtBorder),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1f).height(44.dp).testTag("night_action_curar")
+                modifier = Modifier.weight(1f).height(48.dp).testTag("night_action_curar")
             ) {
                 Text("Bot ${run.medkits}", fontSize = 11.sp, color = if (run.medkits > 0) PhosphorMint else DimSlateText, fontWeight = FontWeight.Bold, maxLines = 1)
             }
@@ -422,7 +683,7 @@ fun TacticalNightDeck(
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 border = BorderStroke(1.dp, if (run.antibiotics > 0) NeonCoral else CrtBorder),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1f).height(44.dp).testTag("night_action_antibiotico")
+                modifier = Modifier.weight(1f).height(48.dp).testTag("night_action_antibiotico")
             ) {
                 Text("Ant ${run.antibiotics}", fontSize = 11.sp, color = if (run.antibiotics > 0) NeonCoral else DimSlateText, fontWeight = FontWeight.Bold, maxLines = 1)
             }
@@ -432,7 +693,7 @@ fun TacticalNightDeck(
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 border = BorderStroke(1.dp, if (run.sharedScrap >= 10) RadOchre else CrtBorder),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1f).height(44.dp).testTag("night_action_reparar")
+                modifier = Modifier.weight(1f).height(48.dp).testTag("night_action_reparar")
             ) {
                 Text("Reparar", fontSize = 11.sp, color = if (run.sharedScrap >= 10) RadOchre else DimSlateText, fontWeight = FontWeight.Bold, maxLines = 1)
             }
@@ -442,7 +703,7 @@ fun TacticalNightDeck(
                 contentPadding = PaddingValues(horizontal = 4.dp),
                 border = BorderStroke(1.dp, RadioCyan.copy(alpha = 0.8f)),
                 shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.weight(1f).height(44.dp).testTag("night_action_cubrir")
+                modifier = Modifier.weight(1f).height(48.dp).testTag("night_action_cubrir")
             ) {
                 Text("Cubrir", fontSize = 11.sp, color = RadioCyan, fontWeight = FontWeight.Bold, maxLines = 1)
             }

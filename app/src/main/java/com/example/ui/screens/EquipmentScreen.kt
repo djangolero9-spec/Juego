@@ -459,21 +459,44 @@ fun EquipmentScreen(
                         }
 
                         EquipTab.ROLES -> {
+                            val activeRun = state.run?.takeIf { !it.runEnded }
+                            if (activeRun != null) {
+                                item {
+                                    CrtCard(borderColor = NeonCoral) {
+                                        Text(
+                                            "CLASE BLOQUEADA EN ESTA CAMPAÑA",
+                                            color = NeonCoral,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            "Estableciste ${activeRun.lockedRoleId.displayName} al iniciar '${activeRun.roomName}'. Para usar otra clase, crea una nueva ranura de campaña en la portada.",
+                                            color = ParchmentText,
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                }
+                            }
                             items(RoleId.entries) { role ->
                                 val selected = prof.roleId == role
+                                val lockedOther = activeRun != null && activeRun.lockedRoleId != role
                                 val color = Color(role.accentHex)
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (selected) CrtSurfaceElevated else CrtSurface,
+                                    color = if (selected) CrtSurfaceElevated else CrtSurface.copy(alpha = if (lockedOther) 0.55f else 1f),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .border(if (selected) 2.dp else 1.dp, if (selected) color else CrtBorder, RoundedCornerShape(12.dp))
                                         .clickable { onSelectRole(role) }
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                             Text("${role.displayName} [${role.shortCode}]", color = color, fontWeight = FontWeight.Bold)
-                                            if (selected) Icon(Icons.Default.CheckCircle, contentDescription = "Activo", tint = color, modifier = Modifier.size(18.dp))
+                                            when {
+                                                selected && activeRun != null -> Icon(Icons.Default.Lock, contentDescription = "Clase bloqueada en campaña", tint = color, modifier = Modifier.size(18.dp))
+                                                selected -> Icon(Icons.Default.CheckCircle, contentDescription = "Activo", tint = color, modifier = Modifier.size(18.dp))
+                                                lockedOther -> Icon(Icons.Default.Lock, contentDescription = "Bloqueado", tint = DimSlateText, modifier = Modifier.size(16.dp))
+                                            }
                                         }
                                         Text("Activa: ${role.activeSkillName} — ${role.activeSkillDesc}", color = PhosphorMint, style = MaterialTheme.typography.bodySmall)
                                         Text("Pasiva: ${role.passiveDesc}", color = MutedAshText, style = MaterialTheme.typography.bodySmall)

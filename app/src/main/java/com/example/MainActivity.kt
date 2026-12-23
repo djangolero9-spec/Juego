@@ -68,8 +68,9 @@ private fun FrecuenciaCeroApp(
             when (state.screen) {
                 AppScreen.TITLE -> TitleScreen(
                     state = state,
-                    onContinueRun = vm::continueSavedRun,
-                    onPlaySolo = vm::startSoloRun,
+                    onContinueSlot = { slotId -> vm.continueSavedRun(slotId) },
+                    onDeleteSlot = vm::deleteCampaignSlot,
+                    onStartNewCampaign = { roomName, role, betrayal -> vm.startSoloRun(roomName, role, betrayal) },
                     onHostOnline = { vm.openOnlineLobby(asHost = true) },
                     onJoinOnline = { vm.openOnlineLobby(asHost = false) },
                     onHostWifi = vm::openHostLobby,
@@ -135,12 +136,16 @@ private fun FrecuenciaCeroApp(
                         state = state,
                         onSelectTab = vm::selectTab,
                         onSelectDayStage = vm::setDayStage,
+                        onSelectExploreTier = vm::selectExploreTier,
+                        onDismissPrologue = vm::dismissPrologue,
                         onSelectSpeed = vm::setNarrativeSpeed,
                         onSkipTypewriter = vm::skipTypewriter,
                         onRequestAiEvent = vm::requestTurnAiEvent,
                         onResolveEventChoice = vm::resolveDayEventChoice,
                         onUpgradeRoom = vm::upgradeRoom,
                         onRepairBarricade = vm::repairBarricade,
+                        onRestInBunker = vm::restInBunker,
+                        onGuardBunker = vm::guardBunker,
                         onUseItem = vm::useItem,
                         onRequestItem = vm::requestItemFromTeammates,
                         onRespondRequest = vm::respondToRequest,
@@ -168,7 +173,10 @@ private fun FrecuenciaCeroApp(
                     GameOverScreen(
                         state = state,
                         onOpenEquipment = { openEquipmentFrom(AppScreen.GAME_OVER) },
-                        onRestartNight1 = vm::startSoloRun,
+                        onRestartNight1 = {
+                            val role = state.run?.lockedRoleId ?: state.profile.roleId
+                            vm.startSoloRun(chosenRole = role)
+                        },
                         onReturnTitle = {
                             vm.leaveLan()
                             vm.navigate(AppScreen.TITLE)

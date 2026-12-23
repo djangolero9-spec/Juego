@@ -20,11 +20,20 @@ interface GameDao {
     @Query("SELECT * FROM saved_run ORDER BY updatedAt DESC LIMIT 1")
     fun observeLatestRun(): Flow<SavedRunEntity?>
 
+    @Query("SELECT * FROM saved_run ORDER BY updatedAt DESC")
+    fun observeAllRuns(): Flow<List<SavedRunEntity>>
+
     @Query("SELECT * FROM saved_run ORDER BY updatedAt DESC LIMIT 1")
     suspend fun getLatestRun(): SavedRunEntity?
 
+    @Query("SELECT * FROM saved_run WHERE id = :id LIMIT 1")
+    suspend fun getRunById(id: String): SavedRunEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveRun(entity: SavedRunEntity)
+
+    @Query("DELETE FROM saved_run WHERE id = :id")
+    suspend fun deleteRunById(id: String)
 
     @Query("DELETE FROM saved_run")
     suspend fun clearRuns()

@@ -10,7 +10,8 @@ internal enum class EventTheme {
     COMPANEROS,
     CLIMA,
     RECUERDOS,
-    HALLAZGO
+    HALLAZGO,
+    CRUDO
 }
 
 internal data class ChoiceTemplate(
@@ -28,6 +29,7 @@ internal data class ChoiceTemplate(
     val noise: Int = 0,
     val hp: Int = 0,
     val stress: Int = 0,
+    val affinity: Int = 0,
     val requestItem: String = "",
     val favoredStat: StatKey? = null,
     val favoredRole: RoleId? = null
@@ -39,7 +41,8 @@ internal data class EventCore(
     val title: String,
     val speaker: String,
     val body: String,
-    val choices: List<ChoiceTemplate>
+    val choices: List<ChoiceTemplate>,
+    val scope: EventScope = EventScope.SOLO
 )
 
 /**
@@ -607,6 +610,188 @@ internal object LocalEventCores {
                 ChoiceTemplate("Inspeccionar el cableado", "Aseguras energía limpia sin hacer ruido alguno.", energy = 6, scrap = 6, noise = -4, favoredRole = RoleId.RADIO),
                 ChoiceTemplate("Dejarlo sellado", "No corres riesgos innecesarios; todos respiran.", stress = -7, barricade = 8)
             )
+        ),
+
+        // --- 11. DILEMAS CRUDOS / CHANTAJE / EGOÍSMO / TRAICIÓN (18) ---
+        EventCore(
+            "cru_mordida_oculta", EventTheme.CRUDO, "Mordida Bajo la Manga", "Baño del Búnker",
+            "Sorprendes a {MATE} lavando a escondidas un vendaje empapado en pus oscuro cerca del desagüe. Si dice la verdad lo encerrarán; si calla, podría despertar infectado junto a ti.",
+            listOf(
+                ChoiceTemplate("Exigir antibiótico y aislarlo", "Lo expones frente al resto; {MATE} te odia por ello pero evitas una tragedia.", antibiotic = -1, stress = 8, affinity = -18, favoredRole = RoleId.MEDICO),
+                ChoiceTemplate("Chantajearlo por munición", "Callas su secreto a cambio de que entregue balas y chatarra oculta.", ammo = 6, scrap = 6, stress = 10, affinity = -22, favoredRole = RoleId.SAQUEADOR),
+                ChoiceTemplate("Curarlo en secreto", "Gastas un botiquín propio y sellan un pacto silencioso de lealtad.", med = -1, hp = -2, stress = 6, affinity = 18)
+            ),
+            scope = EventScope.DOS_PERSONAS
+        ),
+        EventCore(
+            "cru_racion_robada", EventTheme.CRUDO, "El Ladrón de Madrugada", "Despensa",
+            "Despiertas antes del relevo y ves a {MATE} escondiendo dos latas de carne y un cargador dentro de su bota. Cuando nota tu sombra, te sostiene la mirada sin pestañear.",
+            listOf(
+                ChoiceTemplate("Quitárselo a la fuerza", "Recuperas todo tras un forcejeo seco que deja la sangre helada.", food = 2, ammo = 4, hp = -6, stress = 9, affinity = -20, favoredStat = StatKey.ATQ),
+                ChoiceTemplate("Pedir tu mitad y callar", "Dividen el botín a espaldas del resto; el búnker se pudre por dentro.", food = 1, ammo = 3, stress = 7, affinity = 10, favoredRole = RoleId.SAQUEADOR),
+                ChoiceTemplate("Delatarlo ante {MATE2}", "Estalla la desconfianza abierta en todo el grupo.", food = 1, stress = 12, affinity = -16, favoredRole = RoleId.POLICIA)
+            ),
+            scope = EventScope.DOS_PERSONAS
+        ),
+        EventCore(
+            "cru_agonia_puerta", EventTheme.CRUDO, "Gritos Tras el Acero", "Portón Fijo",
+            "Una mujer con la pierna destrozada suplica frente a la mirilla mientras tres corredores la siguen a veinte metros. {MATE} empuja el cerrojo gritando que abrir matará a todos.",
+            listOf(
+                ChoiceTemplate("Negarle entrada y mirar", "Sus gritos se apagan tras la chapa; ahorran recursos pero la culpa corroe.", stress = 16, noise = -6, affinity = 6, favoredStat = StatKey.DEF),
+                ChoiceTemplate("Disparar para cubrir su huida", "Gastas balas de reserva, atraes ruido, pero rescatas suministros de su mochila.", ammo = -6, med = 1, scrap = 7, noise = 10, stress = -4, affinity = 10, favoredRole = RoleId.FRANCOTIRADOR),
+                ChoiceTemplate("Exigir rescate rápido", "Sales un segundo y le arrebatas su equipo antes de cerrar.", hp = -10, food = 2, ammo = 4, stress = 11, affinity = -8, favoredStat = StatKey.VEL)
+            ),
+            scope = EventScope.GRUPO
+        ),
+        EventCore(
+            "cru_agua_sucia", EventTheme.CRUDO, "Agua Turbia en el Bidón", "Cocina",
+            "El último bidón abierto tiene sabor metálico y sedimento gris. {MATE} sugiere servirlo igual a {MATE2} y guardar las botellas limpias solo para vosotros.",
+            listOf(
+                ChoiceTemplate("Aceptar el trato sucio", "Guardas agua pura para ti mientras {MATE2} se debilita en silencio.", water = 2, stress = 9, affinity = -14),
+                ChoiceTemplate("Destruir el bidón y racionar", "Todos pasan sed hoy, pero nadie cae enfermo ni traicionado.", water = -1, stress = 6, affinity = 12, favoredRole = RoleId.COCINERO),
+                ChoiceTemplate("Hervirlo gastando energía", "Salvas el líquido para todo el búnker sin crear bandos.", energy = -5, water = 2, stress = -5, affinity = 14, favoredRole = RoleId.MEDICO)
+            ),
+            scope = EventScope.GRUPO
+        ),
+        EventCore(
+            "cru_chantaje_llave", EventTheme.CRUDO, "Llave del Armero", "Armería",
+            "{MATE} escondió la llave del candado de munición y exige que le cedas el próximo botiquín o no habrá balas para defender el sector sur esta noche.",
+            listOf(
+                ChoiceTemplate("Romper el candado a golpes", "Pieres chatarra y haces ruido, pero acabas con su extorsión.", scrap = -5, ammo = 4, noise = 8, affinity = -22, favoredRole = RoleId.MECANICO),
+                ChoiceTemplate("Ceder a la extorsión", "Evitas pelea y sacas balas, aunque el rencor te quema por dentro.", med = -1, ammo = 7, stress = 11, affinity = -10),
+                ChoiceTemplate("Apuntarle y exigir la llave", "La tensión casi acaba en tiro limpio; recuperas control a la fuerza.", ammo = 5, stress = 13, affinity = -18, favoredRole = RoleId.POLICIA)
+            ),
+            scope = EventScope.DOS_PERSONAS
+        ),
+        EventCore(
+            "cru_voto_expulsion", EventTheme.CRUDO, "El Peso Muerto", "Comedor",
+            "Con las reservas bajas, {MATE} reúne al grupo y propone dejar fuera de la siguiente ronda de comida a quien tenga menos salud porque «solo gasta aire».",
+            listOf(
+                ChoiceTemplate("Apoyar el recorte frío", "Ganan raciones inmediatas a costa de convertir el refugio en una jauría.", food = 2, stress = 12, affinity = -16),
+                ChoiceTemplate("Imponer reparto igualitario", "Asumes el desgaste físico y proteges la cohesión moral.", hp = -5, stress = -4, affinity = 16, favoredRole = RoleId.BOMBERO),
+                ChoiceTemplate("Recortar tu propia porción", "Pasas hambre hoy para frenar la carnicería política.", food = 1, hp = -7, stress = 6, affinity = 20)
+            ),
+            scope = EventScope.GRUPO
+        ),
+        EventCore(
+            "cru_alijo_falso", EventTheme.CRUDO, "Cuentas Falsas", "Almacén",
+            "Descubres que alguien alteró la libreta de chatarra para esconder piezas de metal bajo la litera de {MATE}. Podría estar armándose contra el grupo o preparando su huida.",
+            listOf(
+                ChoiceTemplate("Confiscar el metal", "Devuelves el botín al taller; {MATE} jura venganza entre dientes.", scrap = 12, stress = 7, affinity = -18, favoredRole = RoleId.MECANICO),
+                ChoiceTemplate("Vigilarlo y sacar ventaja", "Anotas sus movimientos y tomas parte de sus cartuchos.", ammo = 5, noise = -3, stress = 6, affinity = -12, favoredRole = RoleId.EXPLORADOR),
+                ChoiceTemplate("Confrontarlo a solas", "Le obligas a aportar al portón sin humillarlo en público.", barricade = 16, stress = -3, affinity = 8)
+            ),
+            scope = EventScope.DOS_PERSONAS
+        ),
+        EventCore(
+            "cru_cadaver_calle", EventTheme.CRUDO, "Despojos en la Esclusa", "Esclusa Exterior",
+            "A dos metros de la rejilla yace un saqueador muerto con un cinturón lleno de cartuchos y una placa metálica aún intacta. La lluvia ácida quema la piel en segundos.",
+            listOf(
+                ChoiceTemplate("Salir tú a saquearlo", "Te abrasas los brazos pero vuelves con metal y munición real.", hp = -12, ammo = 8, scrap = 9, stress = 6, favoredStat = StatKey.VEL),
+                ChoiceTemplate("Mandar a {MATE} bajo amenaza", "Tú no te manchas; él regresa herido y mirándote con odio puro.", ammo = 7, scrap = 8, stress = 8, affinity = -24),
+                ChoiceTemplate("Engancharlo con alambre", "Tarda más y da menos piezas, pero nadie sangra.", ammo = 4, scrap = 5, noise = -2, favoredRole = RoleId.MECANICO)
+            ),
+            scope = EventScope.DOS_PERSONAS
+        ),
+        EventCore(
+            "cru_sed_extrema", EventTheme.CRUDO, "Último Trago Privado", "Tu Litera",
+            "Guardas media cantimplora escondida bajo el colchón mientras {MATE} tiene los labios partidos por la deshidratación y el resto del búnker discute por el agua.",
+            listOf(
+                ChoiceTemplate("Beberla a escondidas", "Te recuperas en silencio pero la paranoia no te deja dormir.", hp = 8, stress = 11, affinity = -12),
+                ChoiceTemplate("Dársela a {MATE}", "Sacrificas tu reserva personal y forjas un aliado leal.", stress = -6, hp = -4, affinity = 22),
+                ChoiceTemplate("Venderla por balas", "Negocio frío dentro del sótano; consigues munición y desprecio.", ammo = 5, stress = 8, affinity = -16, favoredRole = RoleId.SAQUEADOR)
+            ),
+            scope = EventScope.DOS_PERSONAS
+        ),
+        EventCore(
+            "cru_sabotaje_luz", EventTheme.CRUDO, "Cable Cortado a Propósito", "Generador",
+            "Un cable clave del generador no está desgastado: fue cortado con cuchillo limpio. Alguien quiso forzar un apagón o culpar al mecánico del grupo.",
+            listOf(
+                ChoiceTemplate("Reparar y silenciar el caso", "Evitas caza de brujas pero consumes piezas propias.", scrap = -6, energy = 9, stress = 5, affinity = 8, favoredRole = RoleId.MECANICO),
+                ChoiceTemplate("Interrogar duramente a todos", "Baja el estrés de vigilancia, pero rompe la paz con {MATE}.", energy = 4, stress = 10, affinity = -15, favoredRole = RoleId.POLICIA),
+                ChoiceTemplate("Montar trampa eléctrica", "Si vuelven a tocarlo saltará chispa; aumenta defensa del turno.", scrap = -4, barricade = 14, energy = 5, noise = 4)
+            ),
+            scope = EventScope.GRUPO
+        ),
+        EventCore(
+            "cru_insomnio_arma", EventTheme.CRUDO, "Dedo en el Gatillo", "Rincón Oscuro",
+            "Llevas noches sin dormir bien. Mirando la espalda de {MATE} piensas que, si todo colapsa, disparar primero sería más fácil que morir mordido en la oscuridad.",
+            listOf(
+                ChoiceTemplate("Descargar el arma y respirar", "Te obligas a soltar el metal frío antes de cometer una locura.", stress = -10, hp = 3, affinity = 6),
+                ChoiceTemplate("Tomar un calmante fuerte", "Cortas la espiral paranoica a cambio de reserva médica.", calm = -1, stress = -26),
+                ChoiceTemplate("Entrenar hasta agotarte", "Descargas rabia contra un saco de chatarra; ganas aguante.", hp = -4, barricade = 10, stress = -8, favoredStat = StatKey.ATQ)
+            ),
+            scope = EventScope.SOLO
+        ),
+        EventCore(
+            "cru_botiquin_falso", EventTheme.CRUDO, "Ampolla Vacía", "Enfermería",
+            "Abres el botiquín de emergencia y descubres que alguien ya usó la morfina y rellenó el estuche con vendas sucias para que nadie lo notara hasta que fuera tarde.",
+            listOf(
+                ChoiceTemplate("Reemplazar con lo que queda", "Pierdes margen médico pero evitas gritos en el pasillo.", med = -1, hp = 6, stress = 6, favoredRole = RoleId.MEDICO),
+                ChoiceTemplate("Exigir confesión al grupo", "El ambiente se envenena y {MATE} se cierra en banda.", stress = 12, ammo = 3, affinity = -14),
+                ChoiceTemplate("Usar alcohol industrial", "Arde como fuego vivo sobre la piel, pero desinfecta.", hp = -5, stress = 8, energy = -2, scrap = 4)
+            ),
+            scope = EventScope.GRUPO
+        ),
+        EventCore(
+            "cru_trato_radio", EventTheme.CRUDO, "Oferta de Contrabando", "Antena FM",
+            "Una banda armada en el canal 86.4 ofrece munición y antibióticos a cambio de las coordenadas exactas de un refugio vecino con civiles indefensos.",
+            listOf(
+                ChoiceTemplate("Dar coordenadas falsas y robar pista", "Te arriesgas a represalias, pero obtienes ubicación de chatarra.", scrap = 9, noise = 7, stress = 8, favoredRole = RoleId.RADIO),
+                ChoiceTemplate("Aceptar el trato sucio", "Vendes a desconocidos por balas y medicina. La consola arde en culpa.", ammo = 10, antibiotic = 1, stress = 18, affinity = -14),
+                ChoiceTemplate("Cortar la transmisión en seco", "Conservas la conciencia limpia sin ganar ni una bala.", stress = -6, noise = -6, affinity = 10)
+            ),
+            scope = EventScope.GRUPO
+        ),
+        EventCore(
+            "cru_cena_miserable", EventTheme.CRUDO, "Carne Sospechosa", "Cocina",
+            "{MATE} trae carne salada sin etiqueta tras vigilar los conductos de basura. Dice que es cerdo viejo en conserva, pero el olor dulce y extraño provoca arcadas.",
+            listOf(
+                ChoiceTemplate("Comer sin hacer preguntas", "Aguantas el estómago; te sientes sucio pero no caes de hambre.", food = 2, stress = 12, hp = -4, affinity = 4),
+                ChoiceTemplate("Tirarla al fuego de inmediato", "Pierdes calorías posibles, pero evitas intoxicar al equipo.", stress = -4, energy = -2, affinity = -10, favoredRole = RoleId.COCINERO),
+                ChoiceTemplate("Usarla como cebo afuera", "Atrae errantes lejos del portón principal.", noise = -10, scrap = 4, stress = 3, favoredRole = RoleId.EXPLORADOR)
+            ),
+            scope = EventScope.DOS_PERSONAS
+        ),
+        EventCore(
+            "cru_boda_rota", EventTheme.CRUDO, "Anillo de Oro en el Charco", "Pasillo",
+            "{MATE} encuentra un anillo de matrimonio entre ropa saqueada. Mientras otros ven un recuerdo humano, tú ves alguien dispuesto a matarse por nostalgia.",
+            listOf(
+                ChoiceTemplate("Devolvérselo sin burlas", "Un instante de humanidad rara que suaviza el rencor.", stress = -8, affinity = 15),
+                ChoiceTemplate("Fundirlo para contacto eléctrico", "Arrancas utilidad fría del recuerdo y ganas energía.", energy = 7, scrap = 5, stress = 6, affinity = -16, favoredRole = RoleId.MECANICO),
+                ChoiceTemplate("Apostarlo en ronda de guardia", "Juego cínico que te da munición y tensiona la sala.", ammo = 4, stress = 7, affinity = -10, favoredStat = StatKey.SUE)
+            ),
+            scope = EventScope.DOS_PERSONAS
+        ),
+        EventCore(
+            "cru_fuga_gas", EventTheme.CRUDO, "Gas en las Literas", "Dormitorio",
+            "Una válvula oxidada suelta vapor irritante mientras todos duermen. Hay tiempo justo para cerrar la llave principal o sacar primero tu mochila de equipo.",
+            listOf(
+                ChoiceTemplate("Cerrar la válvula sufriendo quemaduras", "Salvas el aire del grupo a costa de tu propia piel.", hp = -12, energy = 5, stress = -5, affinity = 18, favoredRole = RoleId.BOMBERO),
+                ChoiceTemplate("Sacar tu equipo y gritar tarde", "Sales ileso, pero {MATE} sufre asfixia y no te lo perdona.", scrap = 6, stress = 11, affinity = -22),
+                ChoiceTemplate("Improvisar máscara y sellar", "Años de maña reducen el daño al mínimo.", scrap = -4, hp = -3, barricade = 8, affinity = 8, favoredRole = RoleId.MECANICO)
+            ),
+            scope = EventScope.GRUPO
+        ),
+        EventCore(
+            "cru_nota_suicida", EventTheme.CRUDO, "Carta en el Colchón", "Litera 2",
+            "Encuentras una nota doblada con la letra de {MATE} despidiéndose y escondiendo un frasco de calmantes. Está a un mal día de abrir el portón desde adentro.",
+            listOf(
+                ChoiceTemplate("Quedarte a hablar toda la guardia", "Sacrificas descanso pero le arrancas el frasco de la mano.", hp = -5, stress = -8, calm = 1, affinity = 20),
+                ChoiceTemplate("Quitarle el arma y vigilarlo", "Seguro táctico que salva la puerta pero destruye su orgullo.", ammo = 4, stress = 9, affinity = -14, favoredRole = RoleId.POLICIA),
+                ChoiceTemplate("Tomar el calmante y callar", "Egoísmo puro: alivias tus nervios dejando la bomba encendida.", calm = 1, stress = -14, affinity = -24)
+            ),
+            scope = EventScope.DOS_PERSONAS
+        ),
+        EventCore(
+            "cru_sombra_tuya", EventTheme.CRUDO, "Cuenta Pendiente", "Pasillo Sur",
+            "Repasas tus propios bolsillos y notas la marca de una vieja deuda antes del colapso. Nadie afuera vendrá a cobrártela, pero la culpa pesa como plomo en el pecho.",
+            listOf(
+                ChoiceTemplate("Afilar cuchillos y seguir frío", "Convierte el remordimiento en concentración letal.", stress = -4, ammo = 3, favoredStat = StatKey.ATQ),
+                ChoiceTemplate("Donar piezas al banco común", "Pagas tu culpa fortaleciendo la defensa de todos.", scrap = -4, barricade = 18, stress = -9, affinity = 10),
+                ChoiceTemplate("Apretarte el cinturón y aguantar", "No gastas nada y endures tu umbral al dolor.", hp = -4, stress = -6, favoredStat = StatKey.DEF)
+            ),
+            scope = EventScope.SOLO
         )
     )
 }

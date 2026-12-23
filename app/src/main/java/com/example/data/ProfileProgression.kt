@@ -59,8 +59,8 @@ object ProfileProgression {
         var xp = profile.xp + xpGain
         var pts = profile.statPoints
         var leveled = false
-        while (xp >= 100 + (lvl - 1) * 55) {
-            xp -= (100 + (lvl - 1) * 55)
+        while (xp >= 120 + (lvl - 1) * 75) {
+            xp -= (120 + (lvl - 1) * 75)
             lvl += 1
             pts += 2
             leveled = true
@@ -122,7 +122,7 @@ object ProfileProgression {
         val owned = profile.ownedWeapons.firstOrNull { it.weaponId == weaponId }
             ?: return profile to "No posees esa arma."
         if (owned.upgradeLevel >= 5) return profile to "Ya está al máximo (+5)."
-        val cost = (owned.upgradeLevel + 1) * 22
+        val cost = (owned.upgradeLevel + 1) * 32
         if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra personal."
         val updated = owned.copy(upgradeLevel = owned.upgradeLevel + 1)
         return profile.copy(
@@ -175,7 +175,7 @@ object ProfileProgression {
         val owned = profile.ownedArmors.firstOrNull { it.itemId == armorId }
             ?: return profile to "No posees esa pieza."
         if (owned.upgradeLevel >= 5) return profile to "Ya está al máximo (+5)."
-        val cost = if (owned.duplicates > 0) 0 else (owned.upgradeLevel + 1) * 18
+        val cost = if (owned.duplicates > 0) 0 else (owned.upgradeLevel + 1) * 26
         if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra personal."
         val updated = owned.copy(
             upgradeLevel = owned.upgradeLevel + 1,
@@ -189,12 +189,12 @@ object ProfileProgression {
 
     // --- Discoverable Pets (EVERYONE starts without a pet!) ---
     fun rollRarity(danger: Int, luckStat: Int, random: Random = Random.Default): ItemRarity {
-        val roll = random.nextInt(100) + danger * 5 + luckStat * 2
+        val roll = random.nextInt(100) + danger * 4 + luckStat
         return when {
-            roll >= 112 -> ItemRarity.LEGENDARIA
-            roll >= 92 -> ItemRarity.EPICA
-            roll >= 68 -> ItemRarity.RARA
-            roll >= 40 -> ItemRarity.POCO_COMUN
+            roll >= 118 -> ItemRarity.LEGENDARIA
+            roll >= 98 -> ItemRarity.EPICA
+            roll >= 76 -> ItemRarity.RARA
+            roll >= 48 -> ItemRarity.POCO_COMUN
             else -> ItemRarity.COMUN
         }
     }
@@ -248,7 +248,7 @@ object ProfileProgression {
     fun upgradePet(profile: PlayerProfileState): Pair<PlayerProfileState, String> {
         val pet = profile.ownedPet ?: return profile to "Aún no tienes mascota."
         if (pet.level >= 10) return profile to "${pet.customName} ya está al nivel máximo (10)."
-        val cost = pet.level * 20
+        val cost = pet.level * 28
         if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra personal."
         val next = pet.copy(
             level = pet.level + 1,

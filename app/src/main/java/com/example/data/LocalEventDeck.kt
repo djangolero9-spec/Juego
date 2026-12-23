@@ -202,22 +202,28 @@ object LocalEventDeck {
     ): GeneratedLocalEvent {
         val band = resolveConditionBand(actor)
         val domStat = resolveDominantStat(actor)
-        val mate = run.livingSurvivors().filter { it.id != actor.id }.let { list ->
-            if (list.isEmpty()) "el grupo" else list[random.nextInt(list.size)].name
-        }
+        val livingMates = run.livingSurvivors().filter { it.id != actor.id }.shuffled(random)
+        val primaryMate = livingMates.firstOrNull()
+        val secondaryMate = livingMates.getOrNull(1)
+        val mateName = primaryMate?.name ?: "el grupo"
+        val mate2Name = secondaryMate?.name ?: mateName
 
-        // Weighted pool favoring themes matching the survivor's REAL condition & bunker state!
+        // Weighted pool favoring themes matching the survivor's REAL condition, bunker scarcity & tension!
         val recentSet = run.recentEventKeys.toSet()
         val eligible = LocalEventCores.ALL.filterNot { it.key in recentSet }
             .ifEmpty { LocalEventCores.ALL }
+
+        val lowestAffinity = livingMates.minOfOrNull { ConsoleTurnEngine.getAffinity(run, actor.id, it.id) } ?: 0
 
         val weighted = mutableListOf<EventCore>()
         for (core in eligible) {
             var weight = 1
             if ((band == ConditionBand.CRITICO || band == ConditionBand.INFECTADO || band == ConditionBand.HERIDO) && core.theme == EventTheme.MEDICA) weight += 4
-            if ((band == ConditionBand.COLAPSO || band == ConditionBand.TENSO) && core.theme == EventTheme.ESTRES) weight += 4
-            if (band == ConditionBand.HAMBRE_SED && core.theme == EventTheme.RECURSOS) weight += 4
+            if ((band == ConditionBand.COLAPSO || band == ConditionBand.TENSO) && (core.theme == EventTheme.ESTRES || core.theme == EventTheme.CRUDO)) weight += 4
+            if (band == ConditionBand.HAMBRE_SED && (core.theme == EventTheme.RECURSOS || core.theme == EventTheme.CRUDO)) weight += 4
             if (band == ConditionBand.SERENO && (core.theme == EventTheme.HALLAZGO || core.theme == EventTheme.RECUERDOS)) weight += 2
+            if (lowestAffinity <= -15 && (core.theme == EventTheme.CRUDO || core.theme == EventTheme.COMPANEROS)) weight += 5
+            if (run.betrayalEnabled && core.theme == EventTheme.CRUDO) weight += 2
             if (run.energy <= 14 && core.theme == EventTheme.ENERGIA) weight += 3
             if (run.barricadeHp <= run.barricadeMaxHp * 0.65 && core.theme == EventTheme.PERIMETRO) weight += 3
             if (run.noiseLevel >= 40 && core.theme == EventTheme.PERIMETRO) weight += 2
@@ -228,6 +234,12 @@ object LocalEventDeck {
         }
         val core = weighted[random.nextInt(weighted.size)]
 
+        val resolvedScope = when {
+            core.scope == EventScope.DOS_PERSONAS && primaryMate == null -> EventScope.SOLO
+            core.body.contains("{MATE}") && primaryMate != null && core.scope == EventScope.SOLO -> EventScope.DOS_PERSONAS
+            else -> core.scope
+        }
+
         val opening = openingsByBand.getValue(band).let { it[random.nextInt(it.size)] }
         val roleLine = roleInsights[actor.roleId]?.let { it[random.nextInt(it.size)] } ?: ""
         val statLine = dominantStatLines.getValue(domStat)
@@ -236,8 +248,15 @@ object LocalEventDeck {
             " A tus pies, ${actor.petName} levanta las orejas en alerta."
         } else ""
 
-        val bodyText = core.body.replace("{MATE}", mate)
-        val story = "$opening $bodyText $roleLine $statLine$petLine $closing"
+        val bodyText = core.body
+            .replace("{MATE}", mateName)
+            .replace("{MATE2}", mate2Name)
+        val scopeHeadline = when (resolvedScope) {
+            EventScope.SOLO -> ""
+            EventScope.DOS_PERSONAS -> "[Entre ${actor.name} y $mateName] "
+            EventScope.GRUPO -> "[Asunto de Todo el Búnker] "
+        }
+        val story = "$scopeHeadline$opening $bodyText $roleLine $statLine$petLine $closing"
 
         val choices = core.choices.map { ct ->
             val roleMatched = ct.favoredRole != null && ct.favoredRole == actor.roleId
@@ -249,23 +268,29 @@ object LocalEventDeck {
             }
             val bonusMult = if (roleMatched) 2 else if (statMatched) 1 else 0
 
-            val adjHp = ct.hp + if (bonusMult > 0 && ct.hp >= 0) bonusMult * 3 else 0
+            val adjHp = ct.hp + if (bonusMult > 0 && ct.hp >= 0) bonusMult * 2 else 0
             val adjStress = ct.stress - if (bonusMult > 0) bonusMult * 3 else 0
-            val adjScrap = ct.scrap + if (bonusMult > 0 && ct.scrap > 0) bonusMult * 3 else 0
+            val adjScrap = ct.scrap + if (bonusMult > 0 && ct.scrap > 0) bonusMult * 2 else 0
             val adjAmmo = ct.ammo + if (bonusMult > 0 && ct.ammo > 0) bonusMult * 2 else 0
-            val adjBarricade = ct.barricade + if (bonusMult > 0 && ct.barricade > 0) bonusMult * 5 else 0
+            val adjBarricade = ct.barricade + if (bonusMult > 0 && ct.barricade > 0) bonusMult * 4 else 0
             val adjFood = ct.food + if (roleMatched && ct.food > 0) 1 else 0
             val adjWater = ct.water + if (roleMatched && ct.water > 0) 1 else 0
             val adjEnergy = ct.energy + if (bonusMult > 0 && ct.energy > 0) bonusMult * 2 else 0
+            val adjAffinity = when {
+                ct.affinity != 0 -> ct.affinity
+                resolvedScope != EventScope.SOLO && ct.stress <= -12 -> 6
+                resolvedScope != EventScope.SOLO && ct.stress >= 9 -> -6
+                else -> 0
+            }
 
             val resultSuffix = if (bonusMult > 0) {
-                " Tu ventaja de ${if (roleMatched) actor.roleId.displayName else domStat.label} mejora el resultado."
+                " Ventaja de ${if (roleMatched) actor.roleId.displayName else domStat.label} aplicada."
             } else ""
 
             DayChoiceState(
                 id = "dc_${UUID.randomUUID().toString().take(8)}",
-                label = "${ct.label.replace("{MATE}", mate)}$bonusTag",
-                resultText = ct.result.replace("{MATE}", mate) + resultSuffix,
+                label = "${ct.label.replace("{MATE}", mateName).replace("{MATE2}", mate2Name)}$bonusTag",
+                resultText = ct.result.replace("{MATE}", mateName).replace("{MATE2}", mate2Name) + resultSuffix,
                 foodDelta = adjFood,
                 waterDelta = adjWater,
                 energyDelta = adjEnergy,
@@ -278,6 +303,7 @@ object LocalEventDeck {
                 noiseDelta = ct.noise,
                 hpDelta = adjHp,
                 stressDelta = adjStress,
+                affinityDelta = adjAffinity,
                 requestHelpItem = ct.requestItem
             )
         }
@@ -288,10 +314,13 @@ object LocalEventDeck {
             actorId = actor.id,
             actorName = actor.name,
             title = core.title.uppercase(),
-            speakerName = core.speaker.replace("{MATE}", mate),
+            speakerName = core.speaker.replace("{MATE}", mateName).replace("{MATE2}", mate2Name),
             story = story,
             weatherHint = run.weather.name,
-            conditionTag = buildConditionTag(actor),
+            conditionTag = "${buildConditionTag(actor)} · ${resolvedScope.label}",
+            scope = resolvedScope,
+            secondaryActorId = if (resolvedScope == EventScope.DOS_PERSONAS) primaryMate?.id.orEmpty() else "",
+            secondaryActorName = if (resolvedScope == EventScope.DOS_PERSONAS) mateName else "",
             choices = choices
         )
         return GeneratedLocalEvent(event = event, coreKey = core.key)

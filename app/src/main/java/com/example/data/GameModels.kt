@@ -182,6 +182,18 @@ enum class GamePhase(val label: String) {
     FIN_CAMPANA("FIN")
 }
 
+enum class DayStage(val step: Int, val label: String) {
+    SITUACION(1, "Situación"),
+    ACCION(2, "Acción"),
+    CIERRE(3, "Cierre")
+}
+
+enum class EventScope(val label: String) {
+    SOLO("Individual"),
+    DOS_PERSONAS("Entre dos"),
+    GRUPO("Grupal")
+}
+
 enum class ConsoleTag(val prefix: String, val hex: Long) {
     SISTEMA("SYS", 0xFF9AA6A3L),
     TURNO("TURNO", 0xFFFFB347L),
@@ -346,7 +358,7 @@ data class PlayerProfileState(
     val totalDeaths: Int = 0,
     val unlockedTapes: List<Int> = listOf(1)
 ) {
-    fun xpForNextLevel(): Int = 100 + (level - 1) * 55
+    fun xpForNextLevel(): Int = 120 + (level - 1) * 75
 }
 
 @JsonClass(generateAdapter = true)
@@ -396,6 +408,7 @@ data class PendingRequest(
     val itemType: ResourceItemType? = null,
     val amount: Int = 1,
     val zoneId: String? = null,
+    val difficultyTier: Int = 1,
     val exclusive: Boolean = true,
     val candidateQueue: List<String> = emptyList(),
     val currentTargetId: String? = null,
@@ -423,6 +436,7 @@ data class DayChoiceState(
     val noiseDelta: Int = 0,
     val hpDelta: Int = 0,
     val stressDelta: Int = 0,
+    val affinityDelta: Int = 0,
     val requestHelpItem: String = "" // optional: spawns a request to teammates!
 )
 
@@ -437,6 +451,9 @@ data class DayEventState(
     val speakerName: String = "Radio 86",
     val weatherHint: String = "DESPEJADO",
     val conditionTag: String = "",
+    val scope: EventScope = EventScope.SOLO,
+    val secondaryActorId: String = "",
+    val secondaryActorName: String = "",
     val choices: List<DayChoiceState> = emptyList(),
     val resolved: Boolean = false
 )
@@ -500,10 +517,16 @@ data class NightCombatState(
 data class RunSnapshot(
     val sessionId: String = "",
     val roomName: String = "Búnker-86",
+    val lockedRoleId: RoleId = RoleId.MEDICO,
     val isMultiplayer: Boolean = false,
     val betrayalEnabled: Boolean = true,
+    val prologueDismissed: Boolean = false,
     val nightNumber: Int = 1,
     val phase: GamePhase = GamePhase.DIA,
+    val dayStage: DayStage = DayStage.SITUACION,
+    val mainActionTaken: Boolean = false,
+    val aiStepStage: Int = 0,
+    val turnSummaryLines: List<String> = emptyList(),
     val weather: WeatherType = WeatherType.DESPEJADO,
     val food: Int = 14,
     val water: Int = 14,
@@ -518,9 +541,10 @@ data class RunSnapshot(
     val barricadeMaxHp: Int = 220,
     val rooms: List<ShelterRoomState> = emptyList(),
     val survivors: List<SurvivorState> = emptyList(),
-    val turnIndex: Int = 0, // strict linear turn order 0..7!
+    val turnIndex: Int = 0, // strict linear turn order 0..3!
     val dayEvent: DayEventState? = null,
     val pendingRequests: List<PendingRequest> = emptyList(),
+    val affinities: Map<String, Int> = emptyMap(),
     val consoleLog: List<ConsoleEntry> = emptyList(),
     val nightCombat: NightCombatState = NightCombatState(),
     val totalRunKills: Int = 0,

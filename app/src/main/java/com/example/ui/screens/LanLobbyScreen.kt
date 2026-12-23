@@ -117,7 +117,7 @@ fun LanLobbyScreen(
                         imageResId = R.drawable.img_scene_expedition_1797991826654,
                         badge = if (isOnline) "NUBE GRATUITA · HASTA 4 JUGADORES" else "RED LOCAL SIN INTERNET",
                         title = if (isOnline) "SALA COMPARTIDA POR CÓDIGO" else "CONEXIÓN DIRECTA WI-FI",
-                        subtitle = "Completa automáticamente hasta 8 sobrevivientes en el refugio fijo",
+                        subtitle = "Completa automáticamente hasta 4 sobrevivientes en el refugio fijo",
                         accentColor = if (isOnline) RadioCyan else PhosphorMint,
                         height = 82.dp
                     )
@@ -343,7 +343,7 @@ fun LanLobbyScreen(
 
                     item {
                         CrtCard {
-                            Text("SOBREVIVIENTES (${state.run?.survivors?.size ?: 0}/8 · ${state.connectedCount} teléfono(s))", style = MaterialTheme.typography.labelSmall, color = NixieAmber, fontWeight = FontWeight.Bold)
+                            Text("SOBREVIVIENTES (${state.run?.survivors?.size ?: 0}/4 · ${state.connectedCount} teléfono(s))", style = MaterialTheme.typography.labelSmall, color = NixieAmber, fontWeight = FontWeight.Bold)
                             (state.run?.survivors.orEmpty()).forEach { s ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),

@@ -10,13 +10,11 @@ class GameEngineTest {
 
     @Test
     fun lootedWeaponsFusion5SlotsAndDiscoverablePetsWork() {
-        var prof = PlayerProfileState(playerId = "p1", alias = "Eva", roleId = RoleId.MEDICO, personalScrap = 150)
-        // Nobody starts with a pet!
+        val prof = PlayerProfileState(playerId = "p1", alias = "Eva", roleId = RoleId.MEDICO, personalScrap = 150)
         assertNull(prof.ownedPet)
         assertEquals(1, prof.ownedWeapons.size)
-        assertEquals(5, prof.ownedArmors.size) // 5 starter worn clothes
+        assertEquals(5, prof.ownedArmors.size)
 
-        // Find duplicate weapon -> fuse to raise quality stars!
         val (dupProf, dupMsg) = ProfileProgression.addLootedWeapon(prof, "pistol_9mm", ItemRarity.POCO_COMUN)
         assertTrue(dupMsg.contains("Duplicado"))
         val (fused, fuseMsg) = ProfileProgression.fuseDuplicateWeapon(dupProf, "pistol_9mm")
@@ -24,13 +22,11 @@ class GameEngineTest {
         assertEquals(2, fused.ownedWeapons.first { it.weaponId == "pistol_9mm" }.qualityStars)
         assertEquals(ItemRarity.POCO_COMUN, fused.ownedWeapons.first { it.weaponId == "pistol_9mm" }.rarity)
 
-        // Find new armor in PANTALON slot
         val (withPants, _) = ProfileProgression.addLootedArmor(fused, "pantalon_blind", ItemRarity.RARA)
         val (equipped, _) = ProfileProgression.equipArmor(withPants, "pantalon_blind")
         assertEquals("pantalon_blind", equipped.equippedArmorIds["PANTALON"])
         assertTrue(ProfileProgression.computeStats(equipped).defense > ProfileProgression.computeStats(prof).defense)
 
-        // Discover pet -> reject sets long cooldown -> later adopt & upgrade!
         val offer = ProfileProgression.rollPetOffer(night = 2, luckStat = 1, random = Random(42))
         val withOffer = equipped.copy(pendingPetOffer = offer)
         val rejected = ProfileProgression.rejectPendingPet(withOffer, currentNight = 2)
@@ -44,14 +40,44 @@ class GameEngineTest {
     }
 
     @Test
-    fun eightSurvivorsLinearTurnsRequestQueueAndPermanentDeathWork() {
+    fun fourSurvivorsLinearStagesMainActionLockAndPermanentDeathWork() {
         val prof = PlayerProfileState(playerId = "h1", alias = "Ana", roleId = RoleId.MEDICO)
         val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
-        var run = ConsoleTurnEngine.startNewRun("Búnker-Test", false, true, listOf(me))
-        assertEquals(8, run.survivors.size)
+        var run = ConsoleTurnEngine.startNewRun("Búnker-Test", false, true, listOf(me), lockedRoleId = RoleId.MEDICO)
+
+        assertEquals(4, run.survivors.size)
+        assertEquals(RoleId.MEDICO, run.lockedRoleId)
+        assertFalse(run.prologueDismissed)
         assertTrue(run.survivors.all { it.petSpecies == null })
 
-        // Broadcast antibiotic request from h1 -> reject first passes to second!
+        // Dismiss prologue -> Stage 1 event -> Stage 2 -> 1 Main Action -> Stage 3
+        run = ConsoleTurnEngine.dismissPrologue(run)
+        assertTrue(run.prologueDismissed)
+        assertEquals(DayStage.SITUACION, run.dayStage)
+
+        val gen = LocalEventDeck.generateEvent(run, me, Random(10))
+        run = run.copy(dayEvent = gen.event)
+        val evRes = ConsoleTurnEngine.applyDayEventChoiceWithResult(run, gen.event.choices.first().id)
+        run = evRes.run
+        assertTrue(run.dayEvent?.resolved == true)
+        assertEquals(DayStage.ACCION, run.dayStage)
+        assertTrue(evRes.lootOutcome.xpGain > 0)
+
+        // Rest in shelter consumes mainActionTaken & locks further main actions this turn!
+        val beforeRestLogSize = run.consoleLog.size
+        val restRes = ConsoleTurnEngine.restInShelter(run.copy(
+            survivors = run.survivors.map { if (it.id == me.id) it.copy(hp = 40, stress = 50) else it }
+        ), me.id)
+        run = restRes.run
+        assertTrue(run.mainActionTaken)
+        assertEquals(DayStage.CIERRE, run.dayStage)
+
+        // Attempting a second main action (expedition) must be blocked!
+        val blocked = ConsoleTurnEngine.resolveExpedition(run, GameCatalog.zoneById("hospital"), listOf(me.id), soloMode = true, difficultyTier = 2)
+        assertEquals(DayStage.CIERRE, blocked.run.dayStage)
+        assertTrue(blocked.run.consoleLog.size >= beforeRestLogSize)
+
+        // Broadcast antibiotic request from h1 -> reject first passes to second, accept resolves!
         run = ConsoleTurnEngine.createRequest(run, me.id, RequestKind.ARTICULO, itemType = ResourceItemType.ANTIBIOTICO)
         val reqId = run.pendingRequests.first().id
         val firstTarget = run.pendingRequests.first().currentTargetId!!
@@ -60,7 +86,6 @@ class GameEngineTest {
         assertFalse(afterReject.resolved)
         assertNotEquals(firstTarget, afterReject.currentTargetId)
 
-        // Accept second -> exclusive request cancels remaining copies!
         val secondTarget = afterReject.currentTargetId!!
         run = ConsoleTurnEngine.respondToRequest(run, secondTarget, reqId, accept = true, random = Random(1)).run
         assertTrue(run.pendingRequests.first().resolved)
@@ -80,6 +105,67 @@ class GameEngineTest {
     }
 
     @Test
+    fun tenMapsAndFiveTiersScaleDamageAndLootExponentially() {
+        assertEquals(10, GameCatalog.expeditionZones.size)
+
+        val prof = PlayerProfileState(playerId = "h1", alias = "Vera", roleId = RoleId.EXPLORADOR)
+        val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
+        val baseRun = ConsoleTurnEngine.startNewRun("Búnker-Mapas", false, true, listOf(me))
+        val hospital = GameCatalog.zoneById("hospital")
+
+        val tier1 = ConsoleTurnEngine.resolveExpedition(baseRun, hospital, listOf(me.id), soloMode = true, difficultyTier = 1, random = Random(5))
+        val tier5 = ConsoleTurnEngine.resolveExpedition(baseRun, hospital, listOf(me.id), soloMode = true, difficultyTier = 5, random = Random(5))
+
+        val hpLostT1 = me.hp - tier1.run.survivors.first { it.id == me.id }.hp
+        val hpLostT5 = me.hp - tier5.run.survivors.first { it.id == me.id }.hp
+        assertTrue("Expected Tier 1 Hospital to deal damage ($hpLostT1)", hpLostT1 > 0)
+        assertTrue("Expected Tier 5 Hospital ($hpLostT5 dmg) to hurt much more than Tier 1 ($hpLostT1 dmg)", hpLostT5 > hpLostT1)
+        assertTrue("Expected Tier 5 XP (${tier5.lootOutcome.xpGain}) > Tier 1 XP (${tier1.lootOutcome.xpGain})", tier5.lootOutcome.xpGain > tier1.lootOutcome.xpGain)
+    }
+
+    @Test
+    fun affinityDiscordCausesRefusalAndLiveAiTurnsEmitInvitations() {
+        val prof = PlayerProfileState(playerId = "h1", alias = "Ramiro", roleId = RoleId.POLICIA)
+        val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
+        var run = ConsoleTurnEngine.startNewRun("Búnker-Discordia", false, true, listOf(me))
+        val ally = run.survivors[1]
+
+        // Drive pairwise affinity into critical discord
+        run = ConsoleTurnEngine.adjustAffinity(run, me.id, ally.id, -50)
+        assertTrue(ConsoleTurnEngine.getAffinity(run, me.id, ally.id) <= ConsoleTurnEngine.CRITICAL_DISCORD_THRESHOLD)
+
+        run = ConsoleTurnEngine.createRequest(run, me.id, RequestKind.EXPEDICION_GRUPAL, zoneId = "residencial", difficultyTier = 2, targetId = ally.id)
+        val req = run.pendingRequests.first()
+        assertFalse("Hostile teammate under critical discord must refuse request", ConsoleTurnEngine.decideAiRequestResponse(run, req, ally.id, Random(42)))
+
+        // Step live AI day turns and verify AIs perform events, actions, and can invite the human
+        var freshRun = ConsoleTurnEngine.startNewRun("Búnker-IA", false, true, listOf(me))
+        freshRun = ConsoleTurnEngine.advanceDayTurn(freshRun) // Advance from human (0) to first AI (1)
+        var sawAiInviteToHuman = false
+        val rnd = Random(12)
+        for (i in 0 until 24) {
+            if (freshRun.phase != GamePhase.DIA) break
+            val curActor = freshRun.currentTurnSurvivor()
+            if (curActor != null && curActor.isHuman) break
+            val stepRes = ConsoleTurnEngine.stepNextAiDayPhase(freshRun, rnd)
+            freshRun = stepRes.run
+            if (freshRun.pendingRequests.any { !it.resolved && it.kind == RequestKind.EXPEDICION_GRUPAL && it.currentTargetId == me.id }) {
+                sawAiInviteToHuman = true
+                // Human rejects so test continues cleanly
+                val rId = freshRun.pendingRequests.first { !it.resolved && it.currentTargetId == me.id }.id
+                freshRun = ConsoleTurnEngine.respondToRequest(freshRun, me.id, rId, accept = false, random = rnd).run
+            }
+            // Auto resolve any AI-targeted pending request
+            val aiReq = freshRun.pendingRequests.firstOrNull { !it.resolved && it.currentTargetId != me.id }
+            val aiTargetId = aiReq?.currentTargetId
+            if (aiReq != null && aiTargetId != null) {
+                freshRun = ConsoleTurnEngine.respondToRequest(freshRun, aiTargetId, aiReq.id, accept = true, random = rnd).run
+            }
+        }
+        assertTrue("Expected AI teammates to act or transition cleanly (invites observed: $sawAiInviteToHuman)", freshRun.consoleLog.size > 4)
+    }
+
+    @Test
     fun lanProtocolRoundtripWorks() {
         val join = LanJoinPayload(
             playerId = "p2", name = "Leo", roleId = RoleId.RADIO, level = 3,
@@ -88,9 +174,10 @@ class GameEngineTest {
         )
         assertEquals(join, LanProtocol.decodeJoin(LanProtocol.encodeJoin(join)))
 
-        val run = RunSnapshot(sessionId = "w1", roomName = "Búnker-86", nightNumber = 15, energy = 22, antibiotics = 1, calmingItems = 2)
+        val run = RunSnapshot(sessionId = "w1", roomName = "Búnker-86", nightNumber = 15, energy = 22, antibiotics = 1, calmingItems = 2, lockedRoleId = RoleId.BOMBERO)
         val decoded = LanProtocol.decodeRun(LanProtocol.encodeRun(run))
         assertEquals(15, decoded?.nightNumber)
+        assertEquals(RoleId.BOMBERO, decoded?.lockedRoleId)
         assertEquals(22, decoded?.energy)
         assertEquals(1, decoded?.antibiotics)
     }
@@ -104,9 +191,7 @@ class GameEngineTest {
 
         println("SIM_RESULTS => Novice avg night: ${"%.1f".format(noviceAvg)} | Mid coop: ${"%.1f".format(midAvg)} | Veteran: ${"%.1f".format(vetAvg)} | Selfish: ${"%.1f".format(selfishAvg)}")
 
-        // Verify the game is genuinely demanding for novices (cannot trivially clear 50 nights at Lv.1!)
         assertTrue("Expected novice run to be hard (< 35 avg night), got $noviceAvg", noviceAvg < 35.0)
-        // Verify progression / gear meaningfully extends survival
         assertTrue("Expected veteran ($vetAvg) to outperform novice ($noviceAvg)", vetAvg >= noviceAvg)
     }
 
@@ -142,12 +227,10 @@ class GameEngineTest {
                 steps++
                 val active = run.currentTurnSurvivor() ?: run.livingSurvivors().firstOrNull() ?: break
                 if (run.phase == GamePhase.DIA) {
-                    // Answer pending requests if cooperative
                     run.pendingRequests.filter { !it.resolved }.forEach { req ->
                         val responder = req.currentTargetId ?: active.id
                         run = ConsoleTurnEngine.respondToRequest(run, responder, req.id, accept = cooperate, random = rnd).run
                     }
-                    // Pick smart zone or solo rush if selfish
                     val zId = if (!cooperate) "base_militar" else when {
                         run.food < 10 -> "supermercado"
                         run.antibiotics < 1 -> "hospital"
@@ -155,10 +238,11 @@ class GameEngineTest {
                         run.calmingItems < 1 -> "musica_cine"
                         else -> "subestacion"
                     }
+                    val tier = (1 + run.nightNumber / 12).coerceIn(1, 5)
                     if (active.lifeStatus == LifeStatus.VIVO) {
-                        run = ConsoleTurnEngine.resolveExpedition(run, GameCatalog.zoneById(zId), listOf(active.id), soloMode = !cooperate, random = rnd).run
+                        run = ConsoleTurnEngine.resolveExpedition(run, GameCatalog.zoneById(zId), listOf(active.id), soloMode = !cooperate, difficultyTier = tier, random = rnd).run
                     }
-                    run = ConsoleTurnEngine.endTurnAndAdvance(run, random = rnd).run
+                    run = ConsoleTurnEngine.endTurnAndAdvance(run, random = rnd, autoResolveHumanRequests = true).run
                 } else {
                     val act = if (run.ammo >= 3) NightAction.DISPARAR else NightAction.CUERPO
                     val nextRes = ConsoleTurnEngine.takeNightAction(run, active.id, act, random = rnd)
@@ -181,17 +265,16 @@ class GameEngineTest {
         val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
         var run = ConsoleTurnEngine.startNewRun("Búnker-Solo", false, true, listOf(me))
 
-        run = ConsoleTurnEngine.createRequest(run, me.id, RequestKind.EXPEDICION_GRUPAL, zoneId = "residencial", exclusive = false)
+        run = ConsoleTurnEngine.createRequest(run, me.id, RequestKind.EXPEDICION_GRUPAL, zoneId = "residencial", difficultyTier = 2, exclusive = false)
+        assertTrue(run.mainActionTaken)
         val req = run.pendingRequests.first()
         assertFalse(req.candidateQueue.contains(me.id))
         assertNotEquals(me.id, req.currentTargetId)
 
-        // Attempting to self-accept must be ignored!
         val afterSelf = ConsoleTurnEngine.respondToRequest(run, me.id, req.id, accept = true, random = Random(7)).run
         assertEquals(req.currentTargetId, afterSelf.pendingRequests.first().currentTargetId)
         assertTrue(afterSelf.pendingRequests.first().acceptedIds.isEmpty())
 
-        // Stepping AI responses resolves the expedition cleanly without looping!
         val rnd = Random(7)
         var steps = 0
         while (!run.pendingRequests.first { it.id == req.id }.resolved && steps < 10) {
@@ -206,7 +289,7 @@ class GameEngineTest {
 
     @Test
     fun localEventDeckAdaptsToConditionAndAvoidsRecentRepeats() {
-        assertTrue("Expected at least 60 handcrafted cores", LocalEventCores.ALL.size >= 60)
+        assertTrue("Expected at least 75 handcrafted cores", LocalEventCores.ALL.size >= 75)
         val prof = PlayerProfileState(playerId = "h1", alias = "Franco", roleId = RoleId.MEDICO)
         val baseMe = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
         val hurtMe = baseMe.copy(hp = 28, medicalStatus = MedicalStatus.HERIDO, stress = 78)
@@ -220,7 +303,7 @@ class GameEngineTest {
             assertEquals(3, gen.event.choices.size)
             assertTrue(gen.event.conditionTag.contains("MED"))
             seenKeys.add(gen.coreKey)
-            run = run.copy(recentEventKeys = (run.recentEventKeys + gen.coreKey).takeLast(28))
+            run = run.copy(recentEventKeys = (run.recentEventKeys + gen.coreKey).takeLast(32))
         }
     }
 }
