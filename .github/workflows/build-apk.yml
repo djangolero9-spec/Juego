@@ -52,13 +52,23 @@ jobs:
         run: chmod +x gradlew
 
       - name: Verificar app/google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            if printf '%s' "$GOOGLE_SERVICES_JSON" | grep -q '{'; then
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            else
+              printf '%s' "$GOOGLE_SERVICES_JSON" | tr -d '[:space:]' | base64 -d > app/google-services.json
+            fi
+            echo "app/google-services.json cargado desde el secreto GOOGLE_SERVICES_JSON."
+          fi
           if [ ! -s app/google-services.json ]; then
-            echo "::error::Falta app/google-services.json en el repositorio de GitHub. Copia ese archivo desde el proyecto en AI Studio y súbelo a app/google-services.json."
+            echo "::error::Falta app/google-services.json en GitHub (AI Studio suele omitirlo al sincronizar). Solución permanente: crea el secreto GOOGLE_SERVICES_JSON en GitHub > Settings > Secrets and variables > Actions con el contenido de app/google-services.json."
             exit 1
           fi
           if ! grep -Eq '"client_type"[[:space:]]*:[[:space:]]*3' app/google-services.json; then
-            echo "::error::app/google-services.json en GitHub está desactualizado (falta oauth_client con client_type: 3 para default_web_client_id). Reemplázalo con la versión actualizada de AI Studio."
+            echo "::error::app/google-services.json en GitHub está desactualizado (falta client_type: 3 para default_web_client_id). Actualízalo con la versión de AI Studio o usa el secreto GOOGLE_SERVICES_JSON."
             exit 1
           fi
           echo "OK: app/google-services.json encontrado con cliente OAuth web (client_type: 3)."
