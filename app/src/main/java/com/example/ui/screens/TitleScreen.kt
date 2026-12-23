@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,8 +18,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.AnimatedSceneBackdrop
+import com.example.data.GameCatalog
 import com.example.ui.components.AudioToggleRow
+import com.example.ui.components.StaticBunkerBackdrop
 import com.example.ui.theme.*
 import com.example.vm.GameUiState
 
@@ -29,7 +31,7 @@ fun TitleScreen(
     onPlaySolo: () -> Unit,
     onHostWifi: () -> Unit,
     onJoinWifi: () -> Unit,
-    onOpenProfile: () -> Unit,
+    onOpenEquipment: () -> Unit,
     onToggleSound: () -> Unit,
     onToggleVoice: () -> Unit,
     modifier: Modifier = Modifier
@@ -37,14 +39,11 @@ fun TitleScreen(
     val prof = state.profile
     val saved = state.savedRunSummary
     val roleColor = Color(prof.roleId.accentHex)
+    val eqW = prof.ownedWeapons.firstOrNull { it.weaponId == prof.equippedWeaponId } ?: prof.ownedWeapons.firstOrNull()
+    val wName = eqW?.let { GameCatalog.weaponById(it.weaponId).name } ?: "Sin arma"
 
     Box(modifier = modifier.fillMaxSize()) {
-        AnimatedSceneBackdrop(
-            backdropId = "title",
-            crtIntensity = 0.50f,
-            modifier = Modifier.fillMaxSize(),
-            contentDescription = "Frecuencia Cero 1986"
-        )
+        StaticBunkerBackdrop(useBunkerArt = true, modifier = Modifier.fillMaxSize())
 
         Column(
             modifier = Modifier
@@ -63,15 +62,14 @@ fun TitleScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = CrtSurface.copy(alpha = 0.85f),
+                    color = CrtSurface,
                     modifier = Modifier.border(1.dp, PhosphorMint, RoundedCornerShape(8.dp))
                 ) {
                     Text(
-                        text = "CANAL 86.0 FM · 50 NOCHES",
+                        text = "BÚNKER FIJO · 8 SOBREVIVIENTES · 50 NOCHES",
                         style = MaterialTheme.typography.labelSmall,
                         color = PhosphorMint,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
@@ -83,9 +81,9 @@ fun TitleScreen(
                 )
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(22.dp))
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "FRECUENCIA",
                     style = MaterialTheme.typography.displayMedium,
@@ -101,7 +99,7 @@ fun TitleScreen(
                     letterSpacing = 8.sp
                 )
                 Text(
-                    text = "Supervivencia zombie retropunk · Cooperativo Wi-Fi hasta 4 jugadores",
+                    text = "Consola táctica por turnos · Sin animaciones · Peticiones, rescates y combate por consola (Wi-Fi local gratis)",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MutedAshText
                 )
@@ -109,15 +107,14 @@ fun TitleScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            // Player profile summary card
             Surface(
-                onClick = onOpenProfile,
+                onClick = onOpenEquipment,
                 shape = RoundedCornerShape(14.dp),
-                color = CrtSurface.copy(alpha = 0.90f),
+                color = CrtSurface,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, roleColor.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
-                    .testTag("title_profile_card")
+                    .border(1.dp, roleColor, RoundedCornerShape(14.dp))
+                    .testTag("title_equipment_card")
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -126,47 +123,31 @@ fun TitleScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = roleColor.copy(alpha = 0.18f),
+                        color = roleColor.copy(alpha = 0.16f),
                         modifier = Modifier
                             .size(48.dp)
                             .border(1.dp, roleColor, RoundedCornerShape(10.dp))
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = prof.roleId.shortCode,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = roleColor,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text(prof.roleId.shortCode, color = roleColor, fontWeight = FontWeight.Bold)
                         }
                     }
                     Column(modifier = Modifier.weight(1f)) {
+                        Text("${prof.alias} · Nv.${prof.level}", color = ParchmentText, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            text = "${prof.alias} · Nv.${prof.level}",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = ParchmentText,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${prof.roleId.displayName} · ${prof.petId.displayName}",
-                            style = MaterialTheme.typography.bodySmall,
+                            "$wName ${eqW?.let { "★".repeat(it.qualityStars) } ?: ""} · ${prof.ownedPet?.customName ?: "Sin mascota"}",
                             color = MutedAshText,
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "Récord N.${prof.bestNight}/50 · ${prof.personalScrap} chatarra · ${prof.statPoints} pts",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = PhosphorMint
+                            "Récord N.${prof.bestNight}/50 · ${prof.personalScrap} chatarra · ${prof.statPoints} pts",
+                            color = PhosphorMint,
+                            style = MaterialTheme.typography.labelSmall
                         )
                     }
-                    Icon(
-                        imageVector = Icons.Default.Tune,
-                        contentDescription = "Abrir perfil y armería",
-                        tint = NixieAmber
-                    )
+                    Icon(Icons.Default.Checkroom, contentDescription = "Abrir equipamiento", tint = NixieAmber)
                 }
             }
 
@@ -185,11 +166,7 @@ fun TitleScreen(
                     ) {
                         Icon(Icons.Default.PlayArrow, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = "CONTINUAR NOCHE ${saved.nightNumber}/50",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Text("CONTINUAR NOCHE ${saved.nightNumber}/50", fontWeight = FontWeight.Bold)
                     }
                 }
 
@@ -202,19 +179,16 @@ fun TitleScreen(
                         .height(52.dp)
                         .testTag("play_solo_button")
                 ) {
-                    Icon(Icons.Default.Person, contentDescription = null)
+                    Icon(Icons.Default.Terminal, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("NUEVA PARTIDA SOLO", fontWeight = FontWeight.Bold)
+                    Text("NUEVA PARTIDA (1 + 7 IA)", fontWeight = FontWeight.Bold)
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(
                         onClick = onHostWifi,
+                        border = BorderStroke(1.dp, PhosphorMint),
                         shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, PhosphorMint),
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp)
@@ -224,11 +198,10 @@ fun TitleScreen(
                         Spacer(Modifier.width(6.dp))
                         Text("CREAR WI-FI", color = PhosphorMint, fontWeight = FontWeight.Bold, maxLines = 1)
                     }
-
                     OutlinedButton(
                         onClick = onJoinWifi,
+                        border = BorderStroke(1.dp, NixieAmber),
                         shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, NixieAmber),
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp)
@@ -241,15 +214,15 @@ fun TitleScreen(
                 }
 
                 TextButton(
-                    onClick = onOpenProfile,
+                    onClick = onOpenEquipment,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
-                        .testTag("open_profile_button")
+                        .testTag("open_equipment_button")
                 ) {
-                    Icon(Icons.Default.Shield, contentDescription = null, tint = ParchmentText, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Checkroom, contentDescription = null, tint = ParchmentText, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text("MI PERFIL, 10 ROLES, MASCOTAS Y ARMERÍA", color = ParchmentText, fontWeight = FontWeight.Bold)
+                    Text("EQUIPAMIENTO (6 RANURAS), STATS Y MASCOTA", color = ParchmentText, fontWeight = FontWeight.Bold)
                 }
             }
         }

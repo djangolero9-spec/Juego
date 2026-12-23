@@ -2,88 +2,140 @@ package com.example.data
 
 object GameCatalog {
 
+    const val TOTAL_SURVIVORS = 8
+
     val weapons: List<WeaponDef> = listOf(
-        WeaponDef("pistol_9mm", "Pistola 9mm", "Ligera", 18, 1.55f, 12, 0.72f, 0),
-        WeaponDef("pistola_sil", "Pistola Silenciada", "Sigilo", 17, 1.65f, 4, 0.70f, 35),
-        WeaponDef("cuchillo_tactico", "Cuchillo Táctico", "Cuerpo a Cuerpo", 22, 1.95f, 2, 0.35f, 0),
-        WeaponDef("bate_clavos", "Bate con Clavos", "Cuerpo a Cuerpo", 28, 1.55f, 4, 0.38f, 30),
-        WeaponDef("hacha_pesada", "Hacha de Bombero", "Pesada", 36, 1.20f, 5, 0.40f, 45),
-        WeaponDef("ballesta_sil", "Ballesta Silenciosa", "Sigilo", 32, 1.15f, 3, 0.85f, 50),
-        WeaponDef("escopeta_corta", "Escopeta Corta", "Escopeta", 26, 0.95f, 22, 0.56f, 40, isShotgun = true),
-        WeaponDef("recortada_doble", "Recortada Doble", "Escopeta", 38, 0.85f, 26, 0.58f, 75, isShotgun = true),
-        WeaponDef("subfusil_mp84", "Subfusil MP-84", "Automática", 16, 2.85f, 18, 0.74f, 65),
-        WeaponDef("rifle_cerrojo", "Rifle de Cerrojo", "Precisión", 54, 0.85f, 20, 0.96f, 80, pierceCount = 2),
-        WeaponDef("carabina_plasma", "Carabina Volt-86", "Experimental", 46, 1.85f, 14, 0.90f, 160, pierceCount = 2)
+        // Starters (common basics — players must explore to find stronger weapons!)
+        WeaponDef("pistol_9mm", "Pistola 9mm", "Ligera", 18, 12, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1),
+        WeaponDef("cuchillo_viejo", "Cuchillo Oxidado", "Cuerpo a Cuerpo", 17, 2, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1),
+        WeaponDef("bate_madera", "Bate de Madera", "Cuerpo a Cuerpo", 21, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1),
+        WeaponDef("hacha_vieja", "Hacha Desgastada", "Cuerpo a Cuerpo", 26, 5, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1),
+        WeaponDef("llave_inglesa", "Llave Inglesa Pesada", "Cuerpo a Cuerpo", 23, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1),
+        WeaponDef("escopeta_vieja", "Escopeta Recortada", "Escopeta", 28, 22, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 1),
+        WeaponDef("rifle_viejo", "Rifle de Caza", "Precisión", 34, 20, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1),
+        WeaponDef("pistola_sil", "Pistola Silenciada", "Sigilo", 21, 4, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1),
+        // Lootable upgrades found in expeditions/events!
+        WeaponDef("bate_clavos", "Bate con Clavos", "Cuerpo a Cuerpo", 34, 5, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 2),
+        WeaponDef("ballesta_sil", "Ballesta de Caza", "Sigilo", 38, 3, hitsCount = 1, ammoPerShot = 1, minZoneDanger = 2),
+        WeaponDef("subfusil_mp84", "Subfusil MP-84", "Automática", 24, 18, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 3),
+        WeaponDef("escopeta_tactica", "Escopeta Táctica 86", "Escopeta", 44, 24, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 3),
+        WeaponDef("rifle_asalto", "Carabina Militar R-8", "Asalto", 42, 18, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 4),
+        WeaponDef("lanzagranadas", "Mortero de Chatarra", "Pesada", 62, 30, hitsCount = 3, ammoPerShot = 6, minZoneDanger = 5)
     )
 
-    val gears: List<GearDef> = listOf(
-        GearDef("chaqueta_80s", "Chaqueta Neón 80s", "Básica pero con actitud.", bonusVid = 10, bonusDef = 2, costScrap = 0),
-        GearDef("casco_antigas", "Casco Antigas", "Protege contra ácido y mordidas.", bonusVid = 25, bonusDef = 6, costScrap = 40),
-        GearDef("chaleco_kevlar", "Chaleco Kevlar", "Armadura seria contra asaltantes.", bonusVid = 45, bonusDef = 12, costScrap = 85),
-        GearDef("silenciador_kit", "Silenciador Pro", "Reduce mucho el ruido en expedición.", bonusPre = 8, noiseReduce = 6, costScrap = 70),
-        GearDef("mira_laser", "Mira Láser CRT", "Más daño y precisión crítica.", bonusAtq = 10, bonusPre = 14, costScrap = 95),
-        GearDef("exotrajes_86", "Blindaje Directorio", "Equipo pesado de supervivencia máxima.", bonusVid = 90, bonusDef = 20, bonusAtq = 12, costScrap = 190)
+    val armors: List<ArmorDef> = listOf(
+        // CABEZA
+        ArmorDef("gorra_gastada", "Gorra Gastada", EquipSlot.CABEZA, "Solo te cubre del sol.", baseVid = 4, baseDef = 1, minZoneDanger = 1),
+        ArmorDef("casco_obra", "Casco de Obra", EquipSlot.CABEZA, "Protección básica contra golpes.", baseVid = 12, baseDef = 4, minZoneDanger = 1),
+        ArmorDef("casco_antigas", "Casco Antigas", EquipSlot.CABEZA, "Reduce estrés en tormentas ácidas.", baseVid = 18, baseDef = 6, baseAntiStress = 6, minZoneDanger = 2),
+        ArmorDef("casco_tactico", "Casco Táctico 86", EquipSlot.CABEZA, "Blindaje policial y visor nocturno.", baseVid = 30, baseDef = 10, basePre = 5, minZoneDanger = 4),
+        // TORSO
+        ArmorDef("camisa_rota", "Camisa Rota", EquipSlot.TORSO, "Casi no protege nada.", baseVid = 4, baseDef = 1, minZoneDanger = 1),
+        ArmorDef("chaqueta_80s", "Chaqueta Cuero 80s", EquipSlot.TORSO, "Estilo retro y algo de aguante.", baseVid = 16, baseDef = 4, baseAntiStress = 4, minZoneDanger = 1),
+        ArmorDef("chaleco_ref", "Chaleco Reflectante", EquipSlot.TORSO, "Bolsillos útiles para el refugio.", baseVid = 22, baseDef = 6, baseNoiseReduce = 3, minZoneDanger = 2),
+        ArmorDef("chaleco_kevlar", "Chaleco Kevlar", EquipSlot.TORSO, "Frena mordidas y disparos.", baseVid = 42, baseDef = 13, minZoneDanger = 3),
+        ArmorDef("coraza_mil", "Coraza Directorio", EquipSlot.TORSO, "Blindaje militar pesado.", baseVid = 70, baseDef = 20, baseAtq = 6, minZoneDanger = 5),
+        // PANTALON
+        ArmorDef("jeans_gastados", "Jeans Gastados", EquipSlot.PANTALON, "Cómodos pero frágiles.", baseVid = 4, baseDef = 1, minZoneDanger = 1),
+        ArmorDef("pantalon_cargo", "Pantalón Cargo", EquipSlot.PANTALON, "Bolsillos amplios y tela gruesa.", baseVid = 14, baseDef = 4, baseNoiseReduce = 2, minZoneDanger = 2),
+        ArmorDef("pantalon_acol", "Pantalón Acolchado", EquipSlot.PANTALON, "Amortigua caídas y mordidas bajas.", baseVid = 24, baseDef = 8, minZoneDanger = 3),
+        ArmorDef("pantalon_blind", "Pantalón Blindado", EquipSlot.PANTALON, "Placas ligeras para zonas letales.", baseVid = 42, baseDef = 14, minZoneDanger = 4),
+        // CALZADO
+        ArmorDef("tenis_viejos", "Tenis Viejos", EquipSlot.CALZADO, "Huelen raro pero sirven.", baseDef = 1, baseVel = 1, minZoneDanger = 1),
+        ArmorDef("zapatos_tacticos", "Zapatos Tácticos", EquipSlot.CALZADO, "Sigilo y pisada firme.", baseVid = 10, baseDef = 4, baseVel = 3, baseNoiseReduce = 5, minZoneDanger = 2),
+        ArmorDef("botas_obra", "Botas de Obra", EquipSlot.CALZADO, "Puntera de acero resistente.", baseVid = 18, baseDef = 7, baseAtq = 3, minZoneDanger = 2),
+        ArmorDef("botas_mil", "Botas Militares", EquipSlot.CALZADO, "Agarre total en barro y asalto.", baseVid = 28, baseDef = 10, baseVel = 4, baseNoiseReduce = 4, minZoneDanger = 4),
+        // GUANTES
+        ArmorDef("guantes_tela", "Guantes de Tela", EquipSlot.GUANTES, "Mínimo abrigo.", baseAtq = 1, minZoneDanger = 1),
+        ArmorDef("guantes_cuero", "Guantes de Cuero", EquipSlot.GUANTES, "Mejor agarre en cuerpo a cuerpo.", baseAtq = 4, baseDef = 3, basePre = 2, minZoneDanger = 2),
+        ArmorDef("guantes_tacticos", "Guantes Tácticos", EquipSlot.GUANTES, "Precisión superior y anti-cortes.", baseAtq = 7, baseDef = 6, basePre = 6, minZoneDanger = 4)
     )
 
     val expeditionZones: List<ExpeditionZoneState> = listOf(
-        ExpeditionZoneState("super", "Supermercado Sol-84", "Latas, agua y caminantes entre pasillos oscuros.", 1, 16, 4, 4, 8, 45),
-        ExpeditionZoneState("gasolinera", "Gasolinera Estrella", "Chatarra, herramientas y corredores rápidos.", 2, 24, 2, 3, 12, 65),
-        ExpeditionZoneState("comisaria", "Comisaría Distrito 7", "Armas, munición y asaltantes armados.", 3, 30, 2, 2, 22, 85),
-        ExpeditionZoneState("hospital", "Hospital Santa Bruma", "Botiquines, infectados ácidos y brutos.", 3, 34, 3, 4, 14, 95),
-        ExpeditionZoneState("radio_fm", "Torre Radio FM-86", "Cintas de historia y piezas de electrónica rara.", 4, 44, 2, 3, 18, 125),
-        ExpeditionZoneState("bunker_mil", "Base Militar Cero", "Alto riesgo, hordas duras y botín legendario.", 5, 65, 4, 4, 30, 170)
+        ExpeditionZoneState(
+            "residencial", "Barrio Residencial", "Equilibrada (un poco de todo)",
+            "Casas cerradas con comida, ropa, alguna arma básica y mascotas perdidas.",
+            danger = 1, kidnapChancePct = 5, weaponDropPct = 22, armorDropPct = 30,
+            foodWaterWeight = 3, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 2, ammoWeight = 2
+        ),
+        ExpeditionZoneState(
+            "supermercado", "Supermercado Sol-84", "MUCHA Comida y Agua",
+            "Pasillos oscuros con estanterías saqueadas pero todavía provisiones vitales.",
+            danger = 1, kidnapChancePct = 7, weaponDropPct = 10, armorDropPct = 15,
+            foodWaterWeight = 7, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1
+        ),
+        ExpeditionZoneState(
+            "musica_cine", "Tienda de Casetes y Cine", "Anti-Estrés / Cordura",
+            "Casetes de los 80, libros, café y calmantes para evitar la locura del grupo.",
+            danger = 2, kidnapChancePct = 9, weaponDropPct = 12, armorDropPct = 24,
+            foodWaterWeight = 2, medWeight = 1, stressItemWeight = 8, energyScrapWeight = 2, ammoWeight = 1
+        ),
+        ExpeditionZoneState(
+            "subestacion", "Subestación y Taller", "Energía y Chatarra",
+            "Baterías industriales, piezas metálicas y herramientas para mejorar el búnker.",
+            danger = 3, kidnapChancePct = 12, weaponDropPct = 20, armorDropPct = 28,
+            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 8, ammoWeight = 2
+        ),
+        ExpeditionZoneState(
+            "hospital", "Hospital Santa Bruma", "Antibióticos y Botiquines",
+            "Zona crítica llena de infectados ácidos, pero única fuente abundante de antibióticos.",
+            danger = 3, kidnapChancePct = 14, weaponDropPct = 14, armorDropPct = 22,
+            foodWaterWeight = 1, medWeight = 8, stressItemWeight = 3, energyScrapWeight = 1, ammoWeight = 2
+        ),
+        ExpeditionZoneState(
+            "comisaria", "Comisaría Distrito 7", "Armas, Munición y Equipo",
+            "Asaltantes armados patrullan la bóveda de armas y los chalecos antibalas.",
+            danger = 4, kidnapChancePct = 18, weaponDropPct = 48, armorDropPct = 42,
+            foodWaterWeight = 1, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 7
+        ),
+        ExpeditionZoneState(
+            "base_militar", "Base Militar Cero", "Armas Épicas y Blindaje",
+            "Extremadamente letal. Alto riesgo de secuestro o muerte, pero botín legendario.",
+            danger = 5, kidnapChancePct = 26, weaponDropPct = 65, armorDropPct = 58,
+            foodWaterWeight = 2, medWeight = 3, stressItemWeight = 1, energyScrapWeight = 4, ammoWeight = 8
+        )
     )
 
     fun initialRooms(): List<ShelterRoomState> = listOf(
-        ShelterRoomState("barricadas", "Barricadas", "+80 HP máx de defensa nocturna por nivel.", 1, 5),
-        ShelterRoomState("armeria", "Armería", "Aumenta +10% daño de todo el escuadrón por nivel.", 1, 5),
-        ShelterRoomState("enfermeria", "Enfermería", "Recupera HP tras cada noche sobrevivida.", 1, 5),
-        ShelterRoomState("huerto", "Huerto Hidropónico", "Produce comida y agua cada amanecer.", 1, 5),
-        ShelterRoomState("generador", "Generador de Focos", "Reduce penalizaciones de apagón y niebla.", 1, 5),
-        ShelterRoomState("antena", "Antena Walkie-Talkie", "+XP y más pistas de la historia de 50 noches.", 1, 5)
+        ShelterRoomState("barricadas", "Barricadas Fijas", "+80 HP máx de defensa del búnker por nivel.", 1, 5),
+        ShelterRoomState("taller_armas", "Taller de Armas", "+8% daño del grupo y menos costo al mejorar armas.", 1, 5),
+        ShelterRoomState("enfermeria", "Enfermería", "Cura HP y reduce riesgo de infección cada amanecer.", 1, 5),
+        ShelterRoomState("huerto", "Huerto Interior", "Produce comida y agua extra al amanecer.", 1, 5),
+        ShelterRoomState("generador", "Generador Eléctrico", "Ahorra energía y reduce penalizaciones de apagón.", 1, 5),
+        ShelterRoomState("sala_descanso", "Sala de Descanso", "Baja estrés diario de los 8 sobrevivientes.", 1, 5)
     )
 
     fun weaponById(id: String): WeaponDef = weapons.firstOrNull { it.id == id } ?: weapons.first()
-    fun gearById(id: String): GearDef = gears.firstOrNull { it.id == id } ?: gears.first()
+    fun armorById(id: String): ArmorDef = armors.firstOrNull { it.id == id } ?: armors.first()
+    fun zoneById(id: String): ExpeditionZoneState = expeditionZones.firstOrNull { it.id == id } ?: expeditionZones.first()
 
     fun chapterTitle(night: Int): String = when {
-        night <= 10 -> "CAP. I · El Apagón de Neón (N.1–10)"
+        night <= 10 -> "CAP. I · Búnker Bajo Sitio (N.1–10)"
         night <= 20 -> "CAP. II · Cuarentena del Directorio (N.11–20)"
         night <= 30 -> "CAP. III · La Frecuencia Infectada (N.21–30)"
         night <= 40 -> "CAP. IV · Guerra de los Refugios (N.31–40)"
         night <= 50 -> "CAP. V · Paciente Cero (N.41–50)"
-        else -> "MODO INFINITO · Sobrevive al Olvido"
+        else -> "MODO INFINITO · Hasta la Última Bala"
     }
 
     fun storySnippetForNight(night: Int): String = when (night) {
-        1 -> "La radio del refugio despierta con una voz alegre de 1985: «¡Mantengan la calma, solo es una gripe muy entusiasta!». Afuera, las farolas rosas alumbran siluetas que arrastran los pies."
-        2 -> "Encuentran un casete pegado en el portón: «Día 2 del brote. No abran a los vecinos si piden sal... ni si no la piden»."
-        5 -> "Los primeros corredores empiezan a agruparse bajo la lluvia. Alguien del barrio marcó vuestro refugio con pintura fluorescente."
-        10 -> "¡ALERTA DE JEFE! Un gigante cubierto de asfalto y cadenas bloquea la avenida. Dicen que fue el jefe de obra del metro sellado."
-        11 -> "Tras vencer al Coloso, captáis una transmisión del Directorio Cero: «El muro de cuarentena sigue en pie. Nadie saldrá vivo»."
-        15 -> "Un grupo de asaltantes ofrece tregua falsa por vuestros botiquines. La comida escasea y los nervios en cabina están al límite."
-        20 -> "¡ALERTA DE JEFE! El Sargento Bio-Cero, envuelto en su traje militar rasgado, lidera una escuadra de infectados y mercenarios."
-        25 -> "La frecuencia 86.0 emite una canción infantil invertida. Los que la oyen demasiado tiempo comienzan a caminar hacia la niebla."
-        30 -> "¡ALERTA DE JEFE! La Locutora Infectada transmite desde un altavoz móvil; su voz descontrola las hordas cercanas."
-        35 -> "Las barricadas tiemblan cada noche. Descubrís que el brote nació en el proyecto 'Sonrisa-86' para crear trabajadores incansables."
-        40 -> "¡ALERTA DE JEFE! El Titán del Búnker derrumba los postes de la esquina. Quedan solo diez noches para llegar al origen."
-        45 -> "El cielo nocturno brilla con ceniza verde y estática constante. Cada bala pesa oro y cada compañero caído duele el doble."
-        49 -> "Última víspera. La señal del Paciente Cero late justo frente a vuestro refugio. Preparad cada arma y cada habilidad."
-        50 -> "¡NOCHE FINAL 50! PACIENTE CERO emerge de la niebla eléctrica. Si sobreviven a esta horda, habrán roto la maldición de 1986."
-        else -> {
-            val templates = listOf(
-                "Noche $night: el asfalto aún huele a ozono y cintas quemadas. El grupo revisa cargadores en silencio.",
-                "Noche $night: una emisión de walkie-talkie advierte de pasos rápidos al este. La lluvia borra las huellas.",
-                "Noche $night: la moral cuelga de un hilo, pero los reflectores siguen encendidos. Otro amanecer hay que ganárselo.",
-                "Noche $night: el vecindario se llena de sombras más duras cada día. Solo los preparados ven la salida."
-            )
-            templates[night % templates.size]
-        }
+        1 -> "Selláis el portón de acero del búnker fijo. La radio FM-86 chisporrotea: «No salgan solos. Los saqueadores ya no buscan comida: buscan gente»."
+        5 -> "Los corredores aprenden a rascar las rendijas de ventilación. El estrés en el comedor ya provoca discusiones."
+        10 -> "¡JEFE EN LA CALLE! El Coloso de Asfalto golpea la barricada con cadenas oxidadas."
+        20 -> "¡JEFE EN LA CALLE! El Sargento Bio-Cero rodea el búnker con bengalas rojas y mercenarios infectados."
+        30 -> "¡JEFE EN LA CALLE! La Locutora Infectada transmite desde un altavoz en la azotea vecina, volviendo locas a las hordas."
+        40 -> "¡JEFE EN LA CALLE! El Titán del Búnker hace temblar las paredes subterráneas."
+        50 -> "¡NOCHE FINAL 50! PACIENTE CERO emerge de la niebla verde. Si cae esta noche, sobrevivieron al silencio de 1986."
+        else -> listOf(
+            "Noche $night: el zumbido del generador es el único ruido que os recuerda que seguís vivos.",
+            "Noche $night: afuera, un walkie-talkie abandonado repite un pedido de rescate de hace días.",
+            "Noche $night: alguien marca con tiza otra raya en el muro de cemento del búnker."
+        )[night % 3]
     }
 
     fun weatherForNight(night: Int): WeatherType {
         if (night % 10 == 0) return WeatherType.TORMENTA_RAD
-        return when ((night * 3 + 1) % 5) {
+        return when ((night * 3 + 2) % 5) {
             0 -> WeatherType.DESPEJADO
             1 -> WeatherType.LLUVIA_ACIDA
             2 -> WeatherType.NIEBLA_DENSA
@@ -92,73 +144,92 @@ object GameCatalog {
         }
     }
 
-    fun buildNpcAllies(excludeRoleIds: Set<RoleId>, count: Int, nightScale: Int): List<SquadFighterState> {
-        val pool = listOf(
-            Triple("Vela", RoleId.RADIO, PetId.CASSETTE),
-            Triple("Bramante", RoleId.MECANICO, PetId.BIP84),
-            Triple("Dra. Soria", RoleId.MEDICO, PetId.ESTATICA),
-            Triple("Rocco", RoleId.BOMBERO, PetId.COBRE),
-            Triple("Nuria", RoleId.FRANCOTIRADOR, PetId.VOLTIO)
-        ).filter { it.second !in excludeRoleIds }
+    fun hordeSector(night: Int): String = listOf(
+        "Calle Superior", "Patio Trasero", "Bulevar Norte", "Acceso del Metro", "Calzada Principal"
+    )[night % 5]
 
-        val levelBonus = (nightScale / 6).coerceIn(0, 6)
-        return pool.take(count).mapIndexed { idx, (name, role, pet) ->
-            val w = weaponById(role.defaultWeaponId)
-            val maxHp = 110 + role.baseVid * 16 + levelBonus * 14
-            SquadFighterState(
-                id = "npc_${role.name.lowercase()}",
-                name = name,
-                roleId = role,
-                petId = pet,
-                isHuman = false,
-                level = 1 + levelBonus,
-                maxHp = maxHp,
-                hp = maxHp,
-                attack = w.baseDamage + role.baseAtq * 4 + levelBonus * 3,
-                defense = 4 + role.baseDef * 3 + levelBonus * 2,
-                critChance = 8 + role.basePre * 4,
-                attackSpeed = w.fireRate * (1f + role.baseVel * 0.04f),
-                weaponName = w.name,
-                weaponLevel = (levelBonus / 2).coerceAtMost(3),
-                isShotgun = w.isShotgun,
-                skillCooldownMax = role.skillCooldownSec,
-                lastQuote = role.nightLine,
-                xPos = 0.22f + (idx % 2) * 0.05f
-            )
-        }
+    fun bossNameForNight(night: Int): String = when {
+        night >= 50 -> "JEFE FINAL · PACIENTE CERO"
+        night >= 40 -> "JEFE · Titán del Búnker"
+        night >= 30 -> "JEFE · La Locutora Infectada"
+        night >= 20 -> "JEFE · Sargento Bio-Cero"
+        else -> "JEFE · Coloso de Asfalto"
     }
 
-    fun buildFighterFromProfile(profile: PlayerProfileState, isHost: Boolean): SquadFighterState {
-        val role = profile.roleId
-        val pet = profile.petId
-        val w = weaponById(profile.equippedWeaponId)
-        val wLvl = profile.weaponLevels[w.id] ?: 0
-        val gear = gearById(profile.equippedGearId)
-        val maxHp = 110 + (role.baseVid + profile.statVid) * 16 + gear.bonusVid
-        val atq = w.baseDamage + wLvl * 7 + (role.baseAtq + profile.statAtq) * 4 + gear.bonusAtq + pet.bonusAtq
-        val def = 4 + (role.baseDef + profile.statDef) * 3 + gear.bonusDef + pet.bonusDef
-        val crit = (8 + (role.basePre + profile.statPre) * 4 + gear.bonusPre).coerceIn(5, 75)
-        val velMult = 1f + (role.baseVel + profile.statVel) * 0.05f
-        return SquadFighterState(
+    fun buildSurvivorFromProfile(profile: PlayerProfileState, isHost: Boolean): SurvivorState {
+        val computed = ProfileProgression.computeStats(profile)
+        val wOwned = profile.ownedWeapons.firstOrNull { it.weaponId == profile.equippedWeaponId }
+            ?: profile.ownedWeapons.first()
+        val wDef = weaponById(wOwned.weaponId)
+        val pet = profile.ownedPet
+        return SurvivorState(
             id = profile.playerId,
-            name = profile.alias,
-            roleId = role,
-            petId = pet,
+            name = profile.alias.ifBlank { "Superviviente" },
+            roleId = profile.roleId,
             isHuman = true,
             isHost = isHost,
             level = profile.level,
-            maxHp = maxHp,
-            hp = maxHp,
-            attack = atq,
-            defense = def,
-            critChance = crit,
-            attackSpeed = (w.fireRate * velMult).coerceIn(0.6f, 4.5f),
-            weaponName = w.name,
-            weaponLevel = wLvl,
-            isShotgun = w.isShotgun,
-            skillCooldownMax = (role.skillCooldownSec / (1f + profile.statVel * 0.04f)).coerceAtLeast(5f),
-            lastQuote = role.nightLine,
-            xPos = 0.27f
+            maxHp = computed.maxHp,
+            hp = computed.maxHp,
+            hunger = 85,
+            thirst = 85,
+            stress = 10,
+            attack = computed.attack,
+            defense = computed.defense,
+            critChance = computed.critChance,
+            antiStress = computed.antiStress,
+            noiseReduce = computed.noiseReduce,
+            weaponName = wDef.name,
+            weaponRarity = wOwned.rarity,
+            weaponStars = wOwned.qualityStars,
+            weaponUpgrade = wOwned.upgradeLevel,
+            isMelee = wDef.isMelee,
+            petName = pet?.customName,
+            petSpecies = pet?.species,
+            petBonusAtq = pet?.bonusAtq ?: 0,
+            petBonusDef = pet?.bonusDef ?: 0,
+            petBonusAntiStress = pet?.bonusAntiStress ?: 0,
+            petBonusLoot = pet?.bonusLoot ?: 0
         )
+    }
+
+    fun buildAiSurvivors(excludeIds: Set<String>, neededCount: Int): List<SurvivorState> {
+        val roster = listOf(
+            "Vela" to RoleId.RADIO,
+            "Bramante" to RoleId.MECANICO,
+            "Dra. Soria" to RoleId.MEDICO,
+            "Rocco" to RoleId.BOMBERO,
+            "Nuria" to RoleId.FRANCOTIRADOR,
+            "Tadeo" to RoleId.EXPLORADOR,
+            "Mina" to RoleId.COCINERO,
+            "Kiko" to RoleId.ATLETA,
+            "Salva" to RoleId.SAQUEADOR,
+            "Olga" to RoleId.POLICIA
+        )
+        return roster.filterNot { "ai_${it.first.lowercase()}" in excludeIds }.take(neededCount).map { (name, role) ->
+            val w = weaponById(role.starterWeaponId)
+            val maxHp = 105 + role.baseVid * 16 + if (role == RoleId.BOMBERO) 30 else 0
+            SurvivorState(
+                id = "ai_${name.lowercase()}",
+                name = name,
+                roleId = role,
+                isHuman = false,
+                level = 1,
+                maxHp = maxHp,
+                hp = maxHp,
+                hunger = 80,
+                thirst = 80,
+                stress = 12,
+                attack = w.baseDamage + role.baseAtq * 4,
+                defense = 4 + role.baseDef * 3,
+                critChance = 8 + role.basePre * 4 + if (role == RoleId.FRANCOTIRADOR) 12 else 0,
+                weaponName = w.name,
+                weaponRarity = ItemRarity.COMUN,
+                weaponStars = 1,
+                weaponUpgrade = 0,
+                isMelee = w.isMelee
+                // AI survivors also start WITHOUT pets!
+            )
+        }
     }
 }

@@ -15,14 +15,18 @@ object LanProtocol {
 
     const val PKT_JOIN = "JOIN"
     const val PKT_RUN_SNAPSHOT = "RUN_SNAPSHOT"
-    const val PKT_DAY_VOTE = "DAY_VOTE"
-    const val PKT_BATTLE_SKILL = "BATTLE_SKILL"
-    const val PKT_BATTLE_ORDER = "BATTLE_ORDER"
-    const val PKT_REPAIR = "REPAIR"
-    const val PKT_REVIVE = "REVIVE"
-    const val PKT_TOGGLE_LONE_WOLF = "LONE_WOLF"
-    const val PKT_BETRAY_SKIM = "BETRAY_SKIM"
     const val PKT_STATUS_TEXT = "STATUS"
+    const val PKT_UPGRADE_ROOM = "UPGRADE_ROOM"
+    const val PKT_REPAIR = "REPAIR"
+    const val PKT_USE_ITEM = "USE_ITEM"
+    const val PKT_EXPLORE_SOLO = "EXPLORE_SOLO"
+    const val PKT_EXPLORE_GROUP = "EXPLORE_GROUP"
+    const val PKT_CREATE_REQ = "CREATE_REQ"
+    const val PKT_RESPOND_REQ = "RESPOND_REQ"
+    const val PKT_DAY_EVENT_CHOICE = "DAY_CHOICE"
+    const val PKT_END_TURN = "END_TURN"
+    const val PKT_NIGHT_ACTION = "NIGHT_ACTION"
+    const val PKT_SURRENDER = "SURRENDER"
 
     private val moshi: Moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
     private val packetAdapter = moshi.adapter(LanPacket::class.java)

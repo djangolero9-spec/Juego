@@ -5,10 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -19,14 +16,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.ui.components.CinematicOverlay
 import com.example.ui.screens.*
 import com.example.ui.theme.CrtVoid
 import com.example.ui.theme.FrecuenciaCeroTheme
 import com.example.vm.AppScreen
+import com.example.vm.ConsoleTab
 import com.example.vm.GameUiState
 import com.example.vm.GameViewModel
-import com.example.vm.ShelterTab
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,7 +49,7 @@ private fun FrecuenciaCeroApp(
     vm: GameViewModel
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
-    var previousScreenBeforeProfile by remember { mutableStateOf(AppScreen.TITLE) }
+    var previousBeforeEquipment by remember { mutableStateOf(AppScreen.TITLE) }
 
     LaunchedEffect(state.toast) {
         state.toast?.let { msg ->
@@ -62,9 +58,9 @@ private fun FrecuenciaCeroApp(
         }
     }
 
-    val openProfileFrom: (AppScreen) -> Unit = { from ->
-        previousScreenBeforeProfile = from
-        vm.navigate(AppScreen.PROFILE)
+    val openEquipmentFrom: (AppScreen) -> Unit = { from ->
+        previousBeforeEquipment = from
+        vm.navigate(AppScreen.EQUIPMENT)
     }
 
     Surface(color = CrtVoid, modifier = Modifier.fillMaxSize()) {
@@ -76,23 +72,28 @@ private fun FrecuenciaCeroApp(
                     onPlaySolo = vm::startSoloRun,
                     onHostWifi = vm::openHostLobby,
                     onJoinWifi = vm::openJoinLobby,
-                    onOpenProfile = { openProfileFrom(AppScreen.TITLE) },
+                    onOpenEquipment = { openEquipmentFrom(AppScreen.TITLE) },
                     onToggleSound = vm::toggleSound,
                     onToggleVoice = vm::toggleVoice
                 )
 
-                AppScreen.PROFILE -> {
-                    BackHandler { vm.navigate(previousScreenBeforeProfile) }
-                    ProfileArmoryScreen(
+                AppScreen.EQUIPMENT -> {
+                    BackHandler { vm.navigate(previousBeforeEquipment) }
+                    EquipmentScreen(
                         state = state,
-                        onBack = { vm.navigate(previousScreenBeforeProfile) },
+                        onBack = { vm.navigate(previousBeforeEquipment) },
                         onAliasChange = vm::updateAlias,
                         onSelectRole = vm::selectRole,
-                        onSelectPet = vm::selectPet,
                         onSpendStat = vm::spendStat,
-                        onWeaponAction = vm::unlockOrEquipWeapon,
+                        onEquipWeapon = vm::equipWeapon,
                         onUpgradeWeapon = vm::upgradeWeapon,
-                        onGearAction = vm::unlockOrEquipGear
+                        onFuseWeapon = vm::fuseWeapon,
+                        onEquipArmor = vm::equipArmor,
+                        onUpgradeArmor = vm::upgradeArmor,
+                        onAdoptPet = vm::adoptPet,
+                        onRejectPet = vm::rejectPet,
+                        onRenamePet = vm::renamePet,
+                        onUpgradePet = vm::upgradePet
                     )
                 }
 
@@ -115,65 +116,36 @@ private fun FrecuenciaCeroApp(
                     )
                 }
 
-                AppScreen.SHELTER -> {
+                AppScreen.CONSOLE_GAME -> {
                     BackHandler {
-                        if (state.cinematic != null) {
-                            vm.dismissCinematic()
-                        } else if (state.shelterTab != ShelterTab.REFUGIO) {
-                            vm.selectShelterTab(ShelterTab.REFUGIO)
+                        if (state.activeTab != ConsoleTab.CONSOLA) {
+                            vm.selectTab(ConsoleTab.CONSOLA)
                         } else {
                             vm.leaveLan()
                             vm.navigate(AppScreen.TITLE)
                         }
                     }
-                    ShelterScreen(
+                    ConsoleGameScreen(
                         state = state,
-                        onSelectTab = vm::selectShelterTab,
-                        onRequestAiEvent = vm::requestNextAiDayEvent,
-                        onResolveChoice = vm::resolveDayChoice,
+                        onSelectTab = vm::selectTab,
+                        onRequestAiEvent = vm::requestTurnAiEvent,
+                        onResolveEventChoice = vm::resolveDayEventChoice,
                         onUpgradeRoom = vm::upgradeRoom,
-                        onRepairBarricade = vm::repairShelterBarricadeDay,
-                        onStartExpedition = vm::startExpedition,
-                        onStartNightBattle = vm::startNightBattle,
-                        onToggleLoneWolf = { vm.toggleLoneWolfFor() },
-                        onBetraySkim = { vm.betraySkimFor() },
-                        onOpenProfile = { openProfileFrom(AppScreen.SHELTER) },
+                        onRepairBarricade = vm::repairBarricade,
+                        onUseItem = vm::useItem,
+                        onRequestItem = vm::requestItemFromTeammates,
+                        onRespondRequest = vm::respondToRequest,
+                        onExploreSolo = vm::exploreSolo,
+                        onInviteGroupExpedition = vm::inviteGroupExpedition,
+                        onEndTurn = vm::endTurn,
+                        onNightAction = vm::takeNightAction,
+                        onSurrender = vm::surrenderCampaign,
+                        onOpenEquipment = { openEquipmentFrom(AppScreen.CONSOLE_GAME) },
                         onExitToTitle = {
                             vm.leaveLan()
                             vm.navigate(AppScreen.TITLE)
                         },
                         onDismissError = vm::dismissError,
-                        onDismissDawnSummary = vm::dismissDawnSummary,
-                        onToggleSound = vm::toggleSound,
-                        onToggleVoice = vm::toggleVoice
-                    )
-                }
-
-                AppScreen.EXPEDITION -> {
-                    BackHandler {
-                        if (state.run?.expedition?.finished == true) {
-                            vm.closeExpedition()
-                        }
-                    }
-                    ExpeditionScreen(
-                        state = state,
-                        onAction = vm::takeExpeditionTurn,
-                        onClose = vm::closeExpedition
-                    )
-                }
-
-                AppScreen.NIGHT_BATTLE -> {
-                    BackHandler {
-                        if (state.cinematic != null) {
-                            vm.dismissCinematic()
-                        }
-                    }
-                    NightBattleScreen(
-                        state = state,
-                        onActivateSkill = { vm.activateSkill() },
-                        onOrderChange = vm::setSquadOrder,
-                        onRepair = vm::repairBarricadeBattle,
-                        onRevive = vm::reviveAllyBattle,
                         onToggleSound = vm::toggleSound,
                         onToggleVoice = vm::toggleVoice
                     )
@@ -186,7 +158,7 @@ private fun FrecuenciaCeroApp(
                     }
                     GameOverScreen(
                         state = state,
-                        onOpenProfile = { openProfileFrom(AppScreen.GAME_OVER) },
+                        onOpenEquipment = { openEquipmentFrom(AppScreen.GAME_OVER) },
                         onRestartNight1 = vm::startSoloRun,
                         onReturnTitle = {
                             vm.leaveLan()
@@ -194,15 +166,6 @@ private fun FrecuenciaCeroApp(
                         }
                     )
                 }
-            }
-
-            // Story / Dawn / Nightfall Cinematic Overlay
-            state.cinematic?.let { cin ->
-                CinematicOverlay(
-                    cinematic = cin,
-                    onContinue = vm::dismissCinematic,
-                    modifier = Modifier.fillMaxSize()
-                )
             }
 
             SnackbarHost(

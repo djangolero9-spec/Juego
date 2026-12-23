@@ -9,105 +9,169 @@ import kotlin.random.Random
 class GameEngineTest {
 
     @Test
-    fun rolesPetsAndProfileProgressionWork() {
-        assertEquals(10, RoleId.entries.size)
-        assertEquals(5, PetId.entries.size)
-        assertEquals(6, StatKey.entries.size)
+    fun lootedWeaponsFusion5SlotsAndDiscoverablePetsWork() {
+        var prof = PlayerProfileState(playerId = "p1", alias = "Eva", roleId = RoleId.MEDICO, personalScrap = 150)
+        // Nobody starts with a pet!
+        assertNull(prof.ownedPet)
+        assertEquals(1, prof.ownedWeapons.size)
+        assertEquals(5, prof.ownedArmors.size) // 5 starter worn clothes
 
-        var profile = PlayerProfileState(playerId = "p1", alias = "Neo", personalScrap = 200, statPoints = 0)
-        val (leveled, didLevelUp) = ProfileProgression.awardXp(profile, 280)
-        assertTrue(didLevelUp)
-        assertTrue(leveled.level >= 2)
-        assertTrue(leveled.statPoints >= 2)
+        // Find duplicate weapon -> fuse to raise quality stars!
+        val (dupProf, dupMsg) = ProfileProgression.addLootedWeapon(prof, "pistol_9mm", ItemRarity.POCO_COMUN)
+        assertTrue(dupMsg.contains("Duplicado"))
+        val (fused, fuseMsg) = ProfileProgression.fuseDuplicateWeapon(dupProf, "pistol_9mm")
+        assertTrue(fuseMsg.contains("2★"))
+        assertEquals(2, fused.ownedWeapons.first { it.weaponId == "pistol_9mm" }.qualityStars)
+        assertEquals(ItemRarity.POCO_COMUN, fused.ownedWeapons.first { it.weaponId == "pistol_9mm" }.rarity)
 
-        profile = ProfileProgression.spendStatPoint(leveled, StatKey.ATQ)
-        assertEquals(1, profile.statAtq)
-        assertEquals(leveled.statPoints - 1, profile.statPoints)
+        // Find new armor in PANTALON slot
+        val (withPants, _) = ProfileProgression.addLootedArmor(fused, "pantalon_blind", ItemRarity.RARA)
+        val (equipped, _) = ProfileProgression.equipArmor(withPants, "pantalon_blind")
+        assertEquals("pantalon_blind", equipped.equippedArmorIds["PANTALON"])
+        assertTrue(ProfileProgression.computeStats(equipped).defense > ProfileProgression.computeStats(prof).defense)
 
-        profile = ProfileProgression.selectRole(profile, RoleId.FRANCOTIRADOR)
-        assertEquals(RoleId.FRANCOTIRADOR, profile.roleId)
-        assertTrue(profile.equippedWeaponId in profile.unlockedWeapons)
+        // Discover pet -> reject sets long cooldown -> later adopt & upgrade!
+        val offer = ProfileProgression.rollPetOffer(night = 2, luckStat = 1, random = Random(42))
+        val withOffer = equipped.copy(pendingPetOffer = offer)
+        val rejected = ProfileProgression.rejectPendingPet(withOffer, currentNight = 2)
+        assertNull(rejected.ownedPet)
+        assertTrue(rejected.nextPetOfferNight >= 6)
 
-        val (bought, _) = ProfileProgression.unlockOrEquipWeapon(profile, "subfusil_mp84")
-        assertTrue("subfusil_mp84" in bought.unlockedWeapons)
-        val (upgraded, _) = ProfileProgression.upgradeWeapon(bought, "subfusil_mp84")
-        assertEquals(1, upgraded.weaponLevels["subfusil_mp84"])
-
-        val (withGear, _) = ProfileProgression.unlockOrEquipGear(upgraded, "casco_antigas")
-        assertEquals("casco_antigas", withGear.equippedGearId)
+        val adopted = ProfileProgression.adoptPendingPet(withOffer, "Chispas")
+        assertEquals("Chispas", adopted.ownedPet?.customName)
+        val (upgradedPet, _) = ProfileProgression.upgradePet(adopted)
+        assertEquals(2, upgradedPet.ownedPet?.level)
     }
 
     @Test
-    fun tacticalExpeditionNoiseReinforcementsAndSoloLootWork() {
-        val prof = PlayerProfileState(playerId = "p1", alias = "Eva", roleId = RoleId.EXPLORADOR)
-        val fighter = GameCatalog.buildFighterFromProfile(prof, isHost = true).copy(attack = 80, hp = 400, maxHp = 400)
-        val zone = GameCatalog.expeditionZones.first()
-        val baseRun = RunSnapshot(sessionId = "s1", nightNumber = 1, ammo = 30, fighters = listOf(fighter))
+    fun eightSurvivorsLinearTurnsRequestQueueAndPermanentDeathWork() {
+        val prof = PlayerProfileState(playerId = "h1", alias = "Ana", roleId = RoleId.MEDICO)
+        val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
+        var run = ConsoleTurnEngine.startNewRun("Búnker-Test", false, true, listOf(me))
+        assertEquals(8, run.survivors.size)
+        assertTrue(run.survivors.all { it.petSpecies == null })
 
-        val started = TacticalExpeditionEngine.startExpedition(baseRun, zone, soloMode = true, actor = fighter, random = Random(1))
-        assertTrue(started.expedition.active)
-        assertTrue(started.expedition.soloMode)
-        val highNoiseRun = started.copy(expedition = started.expedition.copy(noise = 72))
-        val initialCount = highNoiseRun.expedition.enemies.size
+        // Broadcast antibiotic request from h1 -> reject first passes to second!
+        run = ConsoleTurnEngine.createRequest(run, me.id, RequestKind.ARTICULO, itemType = ResourceItemType.ANTIBIOTICO)
+        val reqId = run.pendingRequests.first().id
+        val firstTarget = run.pendingRequests.first().currentTargetId!!
+        run = ConsoleTurnEngine.respondToRequest(run, firstTarget, reqId, accept = false, random = Random(1)).run
+        val afterReject = run.pendingRequests.first()
+        assertFalse(afterReject.resolved)
+        assertNotEquals(firstTarget, afterReject.currentTargetId)
 
-        // Shoot with weapon noise 10 -> hits >= 75, triggers runner reinforcement
-        val afterTurn = TacticalExpeditionEngine.takeTurn(
-            highNoiseRun, fighter.id, TacticalExpeditionEngine.TacticalAction.SHOOT, weaponNoise = 14, random = Random(1)
-        )
-        assertTrue(afterTurn.expedition.battleLog.any { it.contains("ruido", ignoreCase = true) || it.contains("Disparo", ignoreCase = true) })
-        assertTrue(afterTurn.expedition.enemies.size >= initialCount - 1)
-    }
+        // Accept second -> exclusive request cancels remaining copies!
+        val secondTarget = afterReject.currentTargetId!!
+        run = ConsoleTurnEngine.respondToRequest(run, secondTarget, reqId, accept = true, random = Random(1)).run
+        assertTrue(run.pendingRequests.first().resolved)
 
-    @Test
-    fun autoBattle50NightScalingBossesAndSkillWork() {
-        val prof = PlayerProfileState(playerId = "p1", alias = "Max", roleId = RoleId.BOMBERO, statAtq = 3, statVid = 3)
-        val f = GameCatalog.buildFighterFromProfile(prof, isHost = true)
-        val run10 = RunSnapshot(sessionId = "s10", nightNumber = 10, barricadeHp = 220, barricadeMaxHp = 220, sharedScrap = 50, fighters = listOf(f))
-
-        val started = AutoBattleEngine.startNight(run10)
-        assertTrue(started.battle.active)
-        assertEquals(10, started.battle.nightNumber)
-
-        // Step until boss spawns
-        var cur = started
-        repeat(45) {
-            cur = AutoBattleEngine.stepBattle(cur, dt = 0.05f, random = Random(7))
+        // Kidnapping rescue refused by everyone -> PERMANENT DEATH!
+        val victim = run.survivors[1]
+        run = run.copy(survivors = run.survivors.map { if (it.id == victim.id) it.copy(lifeStatus = LifeStatus.SECUESTRADO) else it })
+        run = ConsoleTurnEngine.createRequest(run, victim.id, RequestKind.RESCATE_SECUESTRO, exclusive = false)
+        val rescueId = run.pendingRequests.first().id
+        var safety = 0
+        while (!run.pendingRequests.first { it.id == rescueId }.resolved && safety < 10) {
+            val t = run.pendingRequests.first { it.id == rescueId }.currentTargetId ?: break
+            run = ConsoleTurnEngine.respondToRequest(run, t, rescueId, accept = false, random = Random(1)).run
+            safety++
         }
-        assertTrue(cur.battle.enemies.any { it.kind == EnemyKind.JEFE_10 })
-
-        // Activate active role skill
-        val (afterSkill, line) = AutoBattleEngine.activateRoleSkill(cur, f.id)
-        assertTrue(line.isNotBlank())
-        assertTrue(afterSkill.fighters.first().skillCooldownLeft > 0f)
-
-        // Repair barricade during battle
-        val damaged = afterSkill.copy(battle = afterSkill.battle.copy(barricadeHp = 80))
-        val repaired = AutoBattleEngine.repairBarricadeInBattle(damaged)
-        assertEquals(135, repaired.battle.barricadeHp)
-
-        // Confirm night 50 boss exists
-        val started50 = AutoBattleEngine.startNight(RunSnapshot(sessionId = "s50", nightNumber = 50, fighters = listOf(f)))
-        var cur50 = started50
-        repeat(45) {
-            cur50 = AutoBattleEngine.stepBattle(cur50, dt = 0.05f, random = Random(2))
-        }
-        assertTrue(cur50.battle.enemies.any { it.kind == EnemyKind.JEFE_50 })
+        assertEquals(LifeStatus.MUERTO, run.survivors.first { it.id == victim.id }.lifeStatus)
     }
 
     @Test
     fun lanProtocolRoundtripWorks() {
         val join = LanJoinPayload(
-            playerId = "p2", name = "Leo", roleId = RoleId.RADIO, petId = PetId.VOLTIO,
-            level = 3, maxHp = 180, attack = 34, defense = 10, critChance = 20,
-            attackSpeed = 1.6f, weaponName = "Pistola Silenciada", weaponLevel = 2, isShotgun = false
+            playerId = "p2", name = "Leo", roleId = RoleId.RADIO, level = 3,
+            maxHp = 180, attack = 34, defense = 12, critChance = 20, antiStress = 6, noiseReduce = 4,
+            weaponName = "Subfusil MP-84", weaponRarity = ItemRarity.RARA, weaponStars = 2, weaponUpgrade = 1, isMelee = false
         )
-        val decodedJoin = LanProtocol.decodeJoin(LanProtocol.encodeJoin(join))
-        assertEquals(join, decodedJoin)
+        assertEquals(join, LanProtocol.decodeJoin(LanProtocol.encodeJoin(join)))
 
-        val run = RunSnapshot(sessionId = "wifi1", roomName = "Refugio-86", nightNumber = 12, sharedScrap = 75)
-        val decodedRun = LanProtocol.decodeRun(LanProtocol.encodeRun(run))
-        assertEquals(run.sessionId, decodedRun?.sessionId)
-        assertEquals(12, decodedRun?.nightNumber)
-        assertEquals(75, decodedRun?.sharedScrap)
+        val run = RunSnapshot(sessionId = "w1", roomName = "Búnker-86", nightNumber = 15, energy = 22, antibiotics = 1, calmingItems = 2)
+        val decoded = LanProtocol.decodeRun(LanProtocol.encodeRun(run))
+        assertEquals(15, decoded?.nightNumber)
+        assertEquals(22, decoded?.energy)
+        assertEquals(1, decoded?.antibiotics)
+    }
+
+    @Test
+    fun simulate50NightDifficultyCurve() {
+        val noviceAvg = runSimulation(profileLevel = 1, gearTier = 0, cooperate = true, runs = 15, seedBase = 100)
+        val midAvg = runSimulation(profileLevel = 5, gearTier = 1, cooperate = true, runs = 15, seedBase = 300)
+        val vetAvg = runSimulation(profileLevel = 10, gearTier = 2, cooperate = true, runs = 15, seedBase = 500)
+        val selfishAvg = runSimulation(profileLevel = 1, gearTier = 0, cooperate = false, runs = 15, seedBase = 700)
+
+        println("SIM_RESULTS => Novice avg night: ${"%.1f".format(noviceAvg)} | Mid coop: ${"%.1f".format(midAvg)} | Veteran: ${"%.1f".format(vetAvg)} | Selfish: ${"%.1f".format(selfishAvg)}")
+
+        // Verify the game is genuinely demanding for novices (cannot trivially clear 50 nights at Lv.1!)
+        assertTrue("Expected novice run to be hard (< 35 avg night), got $noviceAvg", noviceAvg < 35.0)
+        // Verify progression / gear meaningfully extends survival
+        assertTrue("Expected veteran ($vetAvg) to outperform novice ($noviceAvg)", vetAvg >= noviceAvg)
+    }
+
+    private fun runSimulation(profileLevel: Int, gearTier: Int, cooperate: Boolean, runs: Int, seedBase: Int): Double {
+        var totalNightReached = 0
+        for (r in 0 until runs) {
+            val rnd = Random(seedBase + r)
+            var prof = PlayerProfileState(
+                playerId = "sim_h", alias = "Sim", roleId = RoleId.POLICIA,
+                level = profileLevel, statVid = profileLevel - 1, statAtq = profileLevel - 1, statDef = (profileLevel - 1) / 2
+            )
+            if (gearTier >= 1) {
+                prof = ProfileProgression.addLootedWeapon(prof, "subfusil_mp84", ItemRarity.RARA).first
+                    .let { ProfileProgression.equipWeapon(it, "subfusil_mp84").first }
+                prof = ProfileProgression.addLootedArmor(prof, "chaleco_kevlar", ItemRarity.RARA).first
+                    .let { ProfileProgression.equipArmor(it, "chaleco_kevlar").first }
+            }
+            if (gearTier >= 2) {
+                prof = ProfileProgression.addLootedWeapon(prof, "rifle_asalto", ItemRarity.EPICA).first
+                    .let { ProfileProgression.equipWeapon(it, "rifle_asalto").first }
+                    .let { ProfileProgression.upgradeWeapon(it.copy(personalScrap = 500), "rifle_asalto").first }
+                prof = ProfileProgression.addLootedArmor(prof, "coraza_mil", ItemRarity.EPICA).first
+                    .let { ProfileProgression.equipArmor(it, "coraza_mil").first }
+                prof = ProfileProgression.addLootedArmor(prof, "pantalon_blind", ItemRarity.RARA).first
+                    .let { ProfileProgression.equipArmor(it, "pantalon_blind").first }
+            }
+
+            val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
+            var run = ConsoleTurnEngine.startNewRun("Sim-$r", false, true, listOf(me))
+
+            var steps = 0
+            while (!run.runEnded && run.nightNumber <= 50 && run.livingSurvivors().isNotEmpty() && steps < 3500) {
+                steps++
+                val active = run.currentTurnSurvivor() ?: run.livingSurvivors().firstOrNull() ?: break
+                if (run.phase == GamePhase.DIA) {
+                    // Answer pending requests if cooperative
+                    run.pendingRequests.filter { !it.resolved }.forEach { req ->
+                        val responder = req.currentTargetId ?: active.id
+                        run = ConsoleTurnEngine.respondToRequest(run, responder, req.id, accept = cooperate, random = rnd).run
+                    }
+                    // Pick smart zone or solo rush if selfish
+                    val zId = if (!cooperate) "base_militar" else when {
+                        run.food < 10 -> "supermercado"
+                        run.antibiotics < 1 -> "hospital"
+                        run.ammo < 18 -> "comisaria"
+                        run.calmingItems < 1 -> "musica_cine"
+                        else -> "subestacion"
+                    }
+                    if (active.lifeStatus == LifeStatus.VIVO) {
+                        run = ConsoleTurnEngine.resolveExpedition(run, GameCatalog.zoneById(zId), listOf(active.id), soloMode = !cooperate, random = rnd).run
+                    }
+                    run = ConsoleTurnEngine.endTurnAndAdvance(run, random = rnd).run
+                } else {
+                    val act = if (run.ammo >= 3) NightAction.DISPARAR else NightAction.CUERPO
+                    val nextRes = ConsoleTurnEngine.takeNightAction(run, active.id, act, random = rnd)
+                    if (nextRes.run == run) {
+                        val fallback = run.livingSurvivors().firstOrNull() ?: break
+                        run = ConsoleTurnEngine.takeNightAction(run, fallback.id, act, random = rnd).run
+                    } else {
+                        run = nextRes.run
+                    }
+                }
+            }
+            totalNightReached += run.nightNumber
+        }
+        return totalNightReached.toDouble() / runs
     }
 }

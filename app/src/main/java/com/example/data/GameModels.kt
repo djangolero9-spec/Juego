@@ -5,10 +5,10 @@ import com.squareup.moshi.JsonClass
 enum class RoleId(
     val displayName: String,
     val shortCode: String,
-    val defaultWeaponId: String,
+    val starterWeaponId: String,
     val activeSkillName: String,
     val activeSkillDesc: String,
-    val skillCooldownSec: Float,
+    val skillCooldownTurns: Int,
     val passiveDesc: String,
     val baseVid: Int,
     val baseAtq: Int,
@@ -23,146 +23,210 @@ enum class RoleId(
 ) {
     MEDICO(
         "Médico de Urgencias", "MED", "pistol_9mm",
-        "Inyección de Área", "Cura +35% HP a todo el grupo y reduce sangrado.", 14f,
-        "+30% eficacia de botiquines y reanimación rápida.",
+        "Triage de Emergencia", "Cura +45 HP y calma -12 estrés al grupo en combate.", 3,
+        "+30% eficacia de botiquines y antibióticos.",
         4, 2, 3, 3, 3, 3, 0xFF52F296L,
-        "Botiquín listo. Intenten no dejarse morder esta noche.",
-        "¡Inyección de adrenalina para todos!",
-        "¡Me alcanzaron! Necesito cobertura."
+        "Botiquín abierto. Que nadie oculte una mordida.",
+        "¡Adrenalina y vendajes, sigan en pie!",
+        "¡Me hirieron, cubran la enfermería!"
     ),
     FRANCOTIRADOR(
-        "Francotirador", "FRA", "rifle_cerrojo",
-        "Tiro Perforante", "Disparo de altísimo daño que atraviesa toda la línea.", 12f,
-        "+alcance efectivo y +12% crítico en tiros a la cabeza.",
+        "Francotirador", "FRA", "rifle_viejo",
+        "Tiro a la Cabeza", "Disparo perforante de triple daño que elimina varios infectados.", 3,
+        "+12% crítico en disparos nocturnos.",
         2, 5, 2, 5, 2, 2, 0xFF4EF0D0L,
-        "Blanco fijado. Cuenten los casquillos, no los muertos.",
-        "¡Fuego perforante! Todos al suelo.",
-        "¡Perdí el ángulo, cubran la ventana!"
+        "Desde la ventana norte veo cómo se junta la horda.",
+        "¡Uno, dos, tres... al suelo!",
+        "¡Perdí visibilidad en el puesto!"
     ),
     MECANICO(
-        "Mecánico Industrial", "MEC", "escopeta_corta",
-        "Torreta Improvisada", "Activa una torreta automática durante 10 s y repara barricada.", 16f,
-        "-25% chatarra al reparar y +barricada inicial.",
+        "Mecánico Industrial", "MEC", "llave_inglesa",
+        "Refuerzo Exprés", "Repara +90 HP de barricada y abate infectados cercanos.", 3,
+        "-25% chatarra al reparar o mejorar salas.",
         4, 3, 4, 2, 2, 3, 0xFFFFB347L,
-        "Soldadura fresca. Si rompen mi puerta, se las cobran con plomo.",
-        "¡Torreta en línea! ¡Saludando al apocalipsis!",
-        "¡Se soltó una placa, maldita sea!"
+        "El portón fijo aún aguanta. Con suerte.",
+        "¡Soldadura de emergencia lista!",
+        "¡Se dobló la viga principal!"
     ),
     BOMBERO(
-        "Bombero", "BOM", "hacha_pesada",
-        "Onda de Choque", "Empuja hacia atrás y aturde a toda la horda cercana.", 13f,
-        "+35 HP máximos y armadura pesada contra golpes.",
+        "Bombero", "BOM", "hacha_vieja",
+        "Muro de Acero", "Empuja a la horda, reduce el próximo ataque 45% y golpea fuerte.", 3,
+        "+35 HP máximos y menor riesgo de mordida cuerpo a cuerpo.",
         6, 4, 5, 2, 2, 2, 0xFFFF5E7EL,
-        "Nadie entra al refugio mientras tenga aliento.",
-        "¡Atrás, malditos! ¡Impacto total!",
-        "¡Aún sigo en pie, sigan disparando!"
+        "Nadie entra al refugio mientras yo siga aquí.",
+        "¡Atrás! ¡Impacto total!",
+        "¡Aún sigo de pie, mantengan la línea!"
     ),
     POLICIA(
-        "Oficial de Policía", "POL", "subfusil_mp84",
-        "Ráfaga Táctica", "Duplica cadencia y daño contra asaltantes por 6 s.", 13f,
-        "+25% daño contra supervivientes/militares hostiles.",
+        "Oficial de Policía", "POL", "pistol_9mm",
+        "Fuego Disciplinado", "Ráfaga precisa que abate 2× objetivos y baja pánico.", 3,
+        "+25% daño contra asaltantes y menor estrés nocturno.",
         3, 4, 3, 4, 4, 2, 0xFF6BC5FFL,
-        "Perímetro asegurado. Que empiece el turno nocturno.",
-        "¡Fuego a discreción, todos quietos!",
-        "¡Oficial herido en la barricada!"
+        "Cuenten munición. Cada bala vale una vida.",
+        "¡Fuego a discreción, perímetro limpio!",
+        "¡Oficial caído en el pasillo!"
     ),
     EXPLORADOR(
-        "Explorador Urbano", "EXP", "ballesta_sil",
-        "Cortina de Humo", "Oculta y reduce el daño recibido un 60% por 6 s.", 14f,
-        "-40% ruido en expediciones y +20% botín hallado.",
+        "Explorador Urbano", "EXP", "cuchillo_viejo",
+        "Bengala de Señuelo", "Distrae la horda (-35% daño recibido) y reduce ruido.", 3,
+        "-30% riesgo de emboscada y +20% botín hallado.",
         3, 3, 2, 4, 4, 5, 0xFFB8FF59L,
-        "El viento huele mal. Vienen desde la avenida norte.",
-        "¡Humo fuera! ¡Aprovechen el hueco!",
-        "¡Mala ruta, me rodearon!"
+        "Conozco tres atajos si toca correr.",
+        "¡Bengala fuera! ¡Dispárenles ahora!",
+        "¡Nos rodearon en el corredor!"
     ),
     COCINERO(
-        "Cocinero de Campaña", "COC", "cuchillo_tactico",
-        "Estimulante Caliente", "Acelera ataque y recarga del grupo 40% por 7 s.", 14f,
-        "Las raciones curan más y suben moral del refugio.",
+        "Cocinero de Campaña", "COC", "cuchillo_viejo",
+        "Café Nuclear", "Sube moral (-22 estrés a todos) y +20 HP al grupo.", 3,
+        "La comida y agua rinden más y reducen estrés extra.",
         4, 3, 3, 2, 4, 4, 0xFFFFC966L,
-        "La cena está servida... para los zombies.",
-        "¡Café nuclear para todos, muévanse!",
-        "¡Me quemé con este caos!"
+        "Si sobrevivimos, reparto doble ración.",
+        "¡Ánimo arriba, todavía respiramos!",
+        "¡Qué desastre en la cocina!"
     ),
     RADIO(
         "Técnico de Radio", "RAD", "pistola_sil",
-        "Pulso PEM", "Ralentiza toda la horda 55% y desactiva enemigos rápidos.", 15f,
-        "Revela pistas de las 50 noches y alertas de traición.",
+        "Pulso Estático", "Aturde a la horda, frena corredores y detecta peligros.", 3,
+        "+15% probabilidad de rescate exitoso y pistas extra.",
         2, 2, 2, 4, 4, 5, 0xFF4EF0A8L,
-        "Canal 86 activo. Oigo pasos bajo la estática.",
-        "¡Pulso PEM activado! ¡Fritura electromagnética!",
-        "¡Interferencia crítica en mi sector!"
+        "Canal 86.0 activo. Escucho pasos bajo la lluvia.",
+        "¡Pulso PEM activado en la calle!",
+        "¡Interferencia crítica en la antena!"
     ),
     ATLETA(
-        "Atleta / Corredor", "ATL", "bate_clavos",
-        "Frenesí Relámpago", "Ataques ultrarrápidos y esquiva elevada por 6 s.", 11f,
-        "+25% velocidad de ataque y esquiva contra corredores.",
+        "Atleta / Corredor", "ATL", "bate_madera",
+        "Asalto Relámpago", "Ataque triple cuerpo a cuerpo sin gastar munición.", 2,
+        "+25% evasión en combate nocturno y menor cansancio.",
         4, 4, 2, 3, 6, 3, 0xFFFF884DL,
-        "Calentamiento listo. Vamos a correr sobre esta horda.",
-        "¡Modo sprint! ¡A batear cabezas!",
-        "¡Necesito aire, aguanten!"
+        "Piernas listas. Ningún caminante me alcanza.",
+        "¡Paso veloz! ¡Uno tras otro!",
+        "¡Me acorralaron, necesito aire!"
     ),
     SAQUEADOR(
-        "Saqueador", "SAQ", "recortada_doble",
-        "Trampa Explosiva", "Detona metralla dañando masivamente a toda la ola.", 15f,
-        "+30% chatarra y bono de daño si juega como Lobo Solitario.",
+        "Saqueador", "SAQ", "escopeta_vieja",
+        "Bomba de Chatarra", "Explosión que destroza una gran parte de la horda (+ruido).", 3,
+        "+30% chatarra hallada y mejor botín al salir solo.",
         3, 5, 2, 3, 3, 5, 0xFFE8C547L,
-        "Si sobrevivo a esto, me quedo con los mejores casetes.",
-        "¡Sorpresa explosiva, cariño!",
+        "Si sobrevivo, me quedo con el mejor equipo.",
+        "¡Sorpresa explosiva, perros!",
         "¡Esto no estaba en el trato!"
     )
 }
 
-enum class PetId(
-    val displayName: String,
-    val species: String,
+enum class ItemRarity(val label: String, val hex: Long, val powerMult: Float, val starBonus: Float) {
+    COMUN("Común", 0xFF9AA6A3L, 1.0f, 0.12f),
+    POCO_COMUN("Poco Común", 0xFF4EF0A8L, 1.22f, 0.15f),
+    RARA("Rara", 0xFF6BC5FFL, 1.48f, 0.18f),
+    EPICA("Épica", 0xFFFFB347L, 1.80f, 0.22f),
+    LEGENDARIA("Legendaria", 0xFFFF5E7EL, 2.25f, 0.28f)
+}
+
+enum class EquipSlot(val label: String) {
+    CABEZA("Cabeza"),
+    TORSO("Torso"),
+    PANTALON("Pantalón"),
+    CALZADO("Calzado"),
+    GUANTES("Guantes")
+}
+
+enum class PetSpecies(
+    val speciesName: String,
+    val defaultName: String,
     val abilityDesc: String,
-    val bonusAtq: Int = 0,
-    val bonusDef: Int = 0,
-    val bonusLoot: Int = 0,
+    val baseAtq: Int,
+    val baseDef: Int,
+    val baseAntiStress: Int,
+    val baseLoot: Int,
     val accentHex: Long
 ) {
-    COBRE("Cobre", "K-9 Pastor", "Muerde zombies cerca de la barricada y olfatea munición.", bonusAtq = 6, bonusLoot = 10, accentHex = 0xFFFFB347L),
-    ESTATICA("Estática", "Gato Urbano", "Reduce ruido en expediciones y da +12% esquiva.", bonusDef = 5, bonusLoot = 8, accentHex = 0xFF4EF0D0L),
-    CASSETTE("Cassette", "Cuervo", "Recoge chatarra/munición caída cada oleada automáticamente.", bonusLoot = 20, accentHex = 0xFFB388FFL),
-    VOLTIO("Voltio", "Hurón Eléctrico", "Aturde enemigos rápidos y brutos con chispas.", bonusAtq = 5, bonusDef = 4, accentHex = 0xFF52F296L),
-    BIP84("Bip-84", "Mini-Bot 80s", "Ilumina en apagones y repara +4% barricada cada pocos segundos.", bonusDef = 8, accentHex = 0xFFFF5E7EL)
+    PERRO_K9("Pastor K-9", "Cobre", "Ataca infectados de noche y olfatea munición.", 6, 2, 4, 8, 0xFFFFB347L),
+    GATO_CALLE("Gato Urbano", "Estática", "Reduce mucho el estrés y el ruido en expediciones.", 2, 3, 12, 6, 0xFF4EF0D0L),
+    CUERVO("Cuervo Adiestrado", "Cassette", "Trae chatarra y objetos curiosos tras cada salida.", 3, 1, 5, 16, 0xFFB388FFL),
+    HURON("Hurón Eléctrico", "Voltio", "Distrae enemigos y amortigua mordidas.", 5, 6, 4, 6, 0xFF52F296L),
+    MINI_BOT("Mini-Bot 80s", "Bip-84", "Ahorra energía y repara barricada cada amanecer.", 3, 7, 6, 10, 0xFFFF5E7EL)
 }
 
 enum class StatKey(val label: String, val desc: String) {
     VID("VID", "+16 salud máxima por punto"),
-    ATQ("ATQ", "+4 daño base de arma y habilidad"),
-    DEF("DEF", "+3 armadura y mitigación"),
+    ATQ("ATQ", "+4 daño de arma y combate"),
+    DEF("DEF", "+3 defensa y menor daño de mordida"),
     PRE("PRE", "+4% probabilidad de crítico"),
-    VEL("VEL", "+5% cadencia y recarga de habilidad"),
-    SUE("SUE", "+6% chatarra, XP y suerte en botín")
+    VEL("VEL", "+4% evasión y menor fatiga"),
+    SUE("SUE", "+6% rareza de botín, XP y suerte en rescates")
 }
 
-enum class WeatherType(val label: String, val effectSummary: String, val enemySpeedMult: Float, val visibilityAlpha: Float) {
-    DESPEJADO("Noche Despejada", "Visibilidad total, sin penalizaciones.", 1.0f, 0f),
-    LLUVIA_ACIDA("Lluvia Ácida", "Los corredores resbalan pero la barricada se desgasta.", 0.90f, 0.25f),
-    NIEBLA_DENSA("Niebla Densa", "Siluetas ocultas; +10% dificultad de precisión.", 1.05f, 0.42f),
-    APAGON("Apagón Total", "Solo brillan los faros y neón; +15% ferocidad.", 1.12f, 0.55f),
-    TORMENTA_RAD("Tormenta Radiactiva", "Relámpagos y ceniza; los enemigos llegan furiosos.", 1.18f, 0.35f)
+enum class WeatherType(val label: String, val enemyDmgMult: Float, val stressPenalty: Int, val accuracyPenalty: Int) {
+    DESPEJADO("Noche Despejada", 1.0f, 0, 0),
+    LLUVIA_ACIDA("Lluvia Ácida", 1.08f, 4, 5),
+    NIEBLA_DENSA("Niebla Densa", 1.05f, 6, 12),
+    APAGON("Apagón Total", 1.16f, 10, 10),
+    TORMENTA_RAD("Tormenta Radiactiva", 1.24f, 12, 8)
 }
 
-enum class SquadOrder(val label: String, val desc: String) {
-    FUEGO("FUEGO LIBRE", "+20% daño, -10% defensa"),
-    CUBRIR("CUBRIRSE", "+30% defensa y repara barricada"),
-    AVANZAR("PRESIONAR", "+25% cadencia, más riesgo")
+enum class MedicalStatus(val label: String, val hex: Long) {
+    SANO("Sano", 0xFF4EF0A8L),
+    HERIDO("Herido", 0xFFE8C547L),
+    ENFERMO("Enfermo", 0xFFFFB347L),
+    INFECCION("Infección", 0xFFFF5E7EL)
 }
 
-enum class EnemyKind(val label: String, val baseHp: Int, val baseDmg: Int, val speed: Float, val xpReward: Int, val scrapReward: Int, val isBoss: Boolean = false) {
-    CAMINANTE("Caminante", 42, 7, 26f, 8, 2),
-    CORREDOR("Corredor", 28, 9, 52f, 11, 3),
-    BRUTO("Bruto Blindado", 125, 16, 17f, 22, 6),
-    ACIDO("Escupidor Ácido", 56, 13, 24f, 15, 4),
-    ASALTANTE("Asaltante", 72, 14, 28f, 18, 6),
-    JEFE_10("JEFE · Coloso de Asfalto", 520, 26, 15f, 120, 35, true),
-    JEFE_20("JEFE · Sargento Bio-Cero", 920, 34, 18f, 190, 50, true),
-    JEFE_30("JEFE · La Locutora Infectada", 1450, 42, 20f, 260, 70, true),
-    JEFE_40("JEFE · Titán del Búnker", 2200, 52, 17f, 340, 95, true),
-    JEFE_50("JEFE FINAL · PACIENTE CERO", 3400, 65, 21f, 600, 150, true)
+enum class LifeStatus(val label: String) {
+    VIVO("Vivo"),
+    SECUESTRADO("Secuestrado"),
+    MUERTO("Muerto")
+}
+
+enum class GamePhase(val label: String) {
+    DIA("DÍA"),
+    NOCHE("NOCHE"),
+    FIN_CAMPANA("FIN")
+}
+
+enum class ConsoleTag(val prefix: String, val hex: Long) {
+    SISTEMA("SYS", 0xFF9AA6A3L),
+    TURNO("TURNO", 0xFFFFB347L),
+    HISTORIA("RADIO", 0xFF6BC5FFL),
+    ACCION("ACCIÓN", 0xFFEAE5D9L),
+    BOTIN("BOTÍN", 0xFFE8C547L),
+    PETICION("SOLICITUD", 0xFFFFB347L),
+    ACEPTADA("ACEPTA", 0xFF4EF0A8L),
+    RECHAZADA("RECHAZA", 0xFFFF5E7EL),
+    SECUESTRO("SECUESTRO", 0xFFFF5E7EL),
+    INFECCION("INFECCIÓN", 0xFFFF5E7EL),
+    ESTRES("ESTRÉS", 0xFFB388FFL),
+    COMBATE("NOCHE", 0xFFFF884DL),
+    MUERTE("CAÍDO", 0xFFFF5E7EL),
+    AMANECER("AMANECER", 0xFF4EF0A8L),
+    MASCOTA("MASCOTA", 0xFF4EF0D0L)
+}
+
+enum class ResourceItemType(val label: String, val unitDesc: String) {
+    COMIDA("Comida", "Baja hambre +35 y +10 HP"),
+    AGUA("Agua", "Baja sed +40 y -6 estrés"),
+    MUNICION("Munición", "Balas para combate nocturno y expedición"),
+    ENERGIA("Energía", "Mantiene luces/radio y evita apagón interno"),
+    CHATARRA("Chatarra", "Construir, reparar y mejorar armas"),
+    BOTIQUIN("Botiquín", "Cura +55 HP y quita estado Herido"),
+    ANTIBIOTICO("Antibiótico", "Cura Infección y Enfermedad"),
+    CALMANTE("Calmante/Casete", "Baja -35 estrés/locura")
+}
+
+enum class RequestKind(val label: String) {
+    ARTICULO("PRÉSTAMO / ARTÍCULO"),
+    AYUDA_EVENTO("AYUDA EN EVENTO"),
+    EXPEDICION_GRUPAL("EXPEDICIÓN EN GRUPO"),
+    RESCATE_SECUESTRO("¡RESCATE DE SECUESTRO!")
+}
+
+enum class NightAction(val label: String, val desc: String) {
+    DISPARAR("DISPARAR", "Alto daño a la horda (gasta 3 munición, +ruido)."),
+    CUERPO("CUERPO A CUERPO", "Sin munición, pero hay riesgo de mordida/infección."),
+    HABILIDAD("HABILIDAD", "Usa la habilidad especial de tu rol."),
+    CURAR("BOTIQUÍN", "Cura +55 HP propios o del aliado más herido."),
+    ANTIBIOTICO("ANTIBIÓTICO", "Cura una infección antes de que sea fatal."),
+    CALMANTE("CALMANTE", "Baja -35 estrés propio o del más alterado."),
+    REPARAR("REPARAR", "Gasta 10 chatarra para reforzar la barricada."),
+    CUBRIR("CUBRIRSE", "Reduce daño recibido en la contraofensiva.")
 }
 
 @JsonClass(generateAdapter = true)
@@ -171,25 +235,71 @@ data class WeaponDef(
     val name: String,
     val category: String,
     val baseDamage: Int,
-    val fireRate: Float, // attacks per second
     val noise: Int,
-    val range: Float,
-    val unlockCostScrap: Int,
-    val isShotgun: Boolean = false,
-    val pierceCount: Int = 1
+    val hitsCount: Int = 1,
+    val ammoPerShot: Int = 3,
+    val isMelee: Boolean = false,
+    val minZoneDanger: Int = 1
 )
 
 @JsonClass(generateAdapter = true)
-data class GearDef(
+data class ArmorDef(
     val id: String,
     val name: String,
+    val slot: EquipSlot,
     val desc: String,
-    val bonusVid: Int = 0,
-    val bonusDef: Int = 0,
-    val bonusAtq: Int = 0,
-    val bonusPre: Int = 0,
-    val noiseReduce: Int = 0,
-    val costScrap: Int
+    val baseVid: Int = 0,
+    val baseDef: Int = 0,
+    val baseAtq: Int = 0,
+    val basePre: Int = 0,
+    val baseVel: Int = 0,
+    val baseAntiStress: Int = 0,
+    val baseNoiseReduce: Int = 0,
+    val minZoneDanger: Int = 1
+)
+
+@JsonClass(generateAdapter = true)
+data class OwnedWeapon(
+    val weaponId: String,
+    val rarity: ItemRarity = ItemRarity.COMUN,
+    val upgradeLevel: Int = 0, // +0..+5
+    val qualityStars: Int = 1, // 1..5 via duplicate fusion!
+    val duplicates: Int = 0
+)
+
+@JsonClass(generateAdapter = true)
+data class OwnedArmor(
+    val itemId: String,
+    val slot: EquipSlot,
+    val rarity: ItemRarity = ItemRarity.COMUN,
+    val upgradeLevel: Int = 0,
+    val duplicates: Int = 0
+)
+
+@JsonClass(generateAdapter = true)
+data class OwnedPet(
+    val species: PetSpecies,
+    val customName: String,
+    val rarity: ItemRarity,
+    val level: Int = 1,
+    val xp: Int = 0,
+    val bonusAtq: Int,
+    val bonusDef: Int,
+    val bonusAntiStress: Int,
+    val bonusLoot: Int
+)
+
+@JsonClass(generateAdapter = true)
+data class PendingPetOffer(
+    val id: String,
+    val species: PetSpecies,
+    val rarity: ItemRarity,
+    val suggestedName: String,
+    val storyText: String,
+    val bonusAtq: Int,
+    val bonusDef: Int,
+    val bonusAntiStress: Int,
+    val bonusLoot: Int
 )
 
 @JsonClass(generateAdapter = true)
@@ -197,7 +307,6 @@ data class PlayerProfileState(
     val playerId: String = "",
     val alias: String = "Superviviente",
     val roleId: RoleId = RoleId.MEDICO,
-    val petId: PetId = PetId.COBRE,
     val level: Int = 1,
     val xp: Int = 0,
     val statPoints: Int = 2,
@@ -207,20 +316,35 @@ data class PlayerProfileState(
     val statPre: Int = 0,
     val statVel: Int = 0,
     val statSue: Int = 0,
+    // REAL looted inventory only (starts with just starter weapon & worn clothes!)
     val equippedWeaponId: String = "pistol_9mm",
-    val weaponLevels: Map<String, Int> = mapOf("pistol_9mm" to 0),
-    val unlockedWeapons: List<String> = listOf("pistol_9mm"),
-    val equippedGearId: String = "chaqueta_80s",
-    val unlockedGear: List<String> = listOf("chaqueta_80s"),
-    val personalScrap: Int = 25,
+    val ownedWeapons: List<OwnedWeapon> = listOf(OwnedWeapon("pistol_9mm", ItemRarity.COMUN, 0, 1, 0)),
+    val equippedArmorIds: Map<String, String> = mapOf(
+        "CABEZA" to "gorra_gastada",
+        "TORSO" to "camisa_rota",
+        "PANTALON" to "jeans_gastados",
+        "CALZADO" to "tenis_viejos",
+        "GUANTES" to "guantes_tela"
+    ),
+    val ownedArmors: List<OwnedArmor> = listOf(
+        OwnedArmor("gorra_gastada", EquipSlot.CABEZA, ItemRarity.COMUN),
+        OwnedArmor("camisa_rota", EquipSlot.TORSO, ItemRarity.COMUN),
+        OwnedArmor("jeans_gastados", EquipSlot.PANTALON, ItemRarity.COMUN),
+        OwnedArmor("tenis_viejos", EquipSlot.CALZADO, ItemRarity.COMUN),
+        OwnedArmor("guantes_tela", EquipSlot.GUANTES, ItemRarity.COMUN)
+    ),
+    // EVERYONE starts WITHOUT a pet!
+    val ownedPet: OwnedPet? = null,
+    val pendingPetOffer: PendingPetOffer? = null,
+    val nextPetOfferNight: Int = 1,
+    val personalScrap: Int = 15,
     val bestNight: Int = 1,
     val totalKills: Int = 0,
     val bossesKilled: Int = 0,
-    val totalRevives: Int = 0,
+    val totalRescues: Int = 0,
     val totalRuns: Int = 0,
     val totalDeaths: Int = 0,
-    val unlockedTapes: List<Int> = emptyList(),
-    val storyDecisions: List<String> = emptyList()
+    val unlockedTapes: List<Int> = listOf(1)
 ) {
     fun xpForNextLevel(): Int = 100 + (level - 1) * 55
 }
@@ -235,190 +359,181 @@ data class ShelterRoomState(
 )
 
 @JsonClass(generateAdapter = true)
+data class ExpeditionZoneState(
+    val id: String,
+    val name: String,
+    val focusTag: String,
+    val desc: String,
+    val danger: Int, // 1..5
+    val kidnapChancePct: Int,
+    val weaponDropPct: Int,
+    val armorDropPct: Int,
+    val foodWaterWeight: Int,
+    val medWeight: Int,
+    val stressItemWeight: Int,
+    val energyScrapWeight: Int,
+    val ammoWeight: Int
+)
+
+@JsonClass(generateAdapter = true)
+data class ConsoleEntry(
+    val id: String,
+    val nightNumber: Int,
+    val phase: GamePhase,
+    val tag: ConsoleTag,
+    val author: String,
+    val text: String
+)
+
+@JsonClass(generateAdapter = true)
+data class PendingRequest(
+    val id: String,
+    val kind: RequestKind,
+    val fromId: String,
+    val fromName: String,
+    val title: String,
+    val description: String,
+    val itemType: ResourceItemType? = null,
+    val amount: Int = 1,
+    val zoneId: String? = null,
+    val exclusive: Boolean = true,
+    val candidateQueue: List<String> = emptyList(),
+    val currentTargetId: String? = null,
+    val acceptedIds: List<String> = emptyList(),
+    val rejectedIds: List<String> = emptyList(),
+    val riskText: String = "",
+    val createdNight: Int = 1,
+    val resolved: Boolean = false
+)
+
+@JsonClass(generateAdapter = true)
 data class DayChoiceState(
     val id: String,
     val label: String,
     val resultText: String,
     val foodDelta: Int = 0,
     val waterDelta: Int = 0,
+    val energyDelta: Int = 0,
     val scrapDelta: Int = 0,
     val ammoDelta: Int = 0,
     val medDelta: Int = 0,
+    val antibioticDelta: Int = 0,
+    val calmDelta: Int = 0,
     val barricadeDelta: Int = 0,
     val noiseDelta: Int = 0,
-    val xpDelta: Int = 20,
-    val hpDelta: Int = 0
+    val hpDelta: Int = 0,
+    val stressDelta: Int = 0,
+    val requestHelpItem: String = "" // optional: spawns a request to teammates!
 )
 
 @JsonClass(generateAdapter = true)
 data class DayEventState(
     val id: String,
     val nightNumber: Int,
+    val actorId: String,
+    val actorName: String,
     val title: String,
     val story: String,
     val speakerName: String = "Radio 86",
     val weatherHint: String = "DESPEJADO",
     val choices: List<DayChoiceState> = emptyList(),
-    val resolved: Boolean = false,
-    val resolutionText: String = ""
+    val resolved: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)
-data class SquadFighterState(
+data class SurvivorState(
     val id: String,
     val name: String,
     val roleId: RoleId,
-    val petId: PetId,
     val isHuman: Boolean,
     val isHost: Boolean = false,
     val level: Int = 1,
     val maxHp: Int = 120,
     val hp: Int = 120,
+    val hunger: Int = 85, // 100 full -> 0 starving
+    val thirst: Int = 85, // 100 hydrated -> 0 dehydrated
+    val stress: Int = 10, // 0 calm -> 100 madness!
+    val medicalStatus: MedicalStatus = MedicalStatus.SANO,
+    val lifeStatus: LifeStatus = LifeStatus.VIVO,
     val attack: Int = 18,
     val defense: Int = 6,
     val critChance: Int = 12,
-    val attackSpeed: Float = 1.2f,
+    val antiStress: Int = 0,
+    val noiseReduce: Int = 0,
     val weaponName: String = "Pistola 9mm",
-    val weaponLevel: Int = 0,
-    val isShotgun: Boolean = false,
-    val skillCooldownMax: Float = 13f,
-    val skillCooldownLeft: Float = 0f,
-    val isDowned: Boolean = false,
-    val isDead: Boolean = false,
-    val isLoneWolf: Boolean = false,
+    val weaponRarity: ItemRarity = ItemRarity.COMUN,
+    val weaponStars: Int = 1,
+    val weaponUpgrade: Int = 0,
+    val isMelee: Boolean = false,
+    val petName: String? = null,
+    val petSpecies: PetSpecies? = null,
+    val petBonusAtq: Int = 0,
+    val petBonusDef: Int = 0,
+    val petBonusAntiStress: Int = 0,
+    val petBonusLoot: Int = 0,
+    val skillCooldownLeft: Int = 0,
+    val isGuarding: Boolean = false,
     val trustScore: Int = 80,
-    val isTraitorFlagged: Boolean = false,
-    val lastQuote: String = "",
-    val xPos: Float = 0.24f,
-    val attackAnim: Float = 0f
+    val turnActionDone: Boolean = false,
+    val kidnappedNight: Int = 0
 )
 
 @JsonClass(generateAdapter = true)
-data class EnemyUnitState(
-    val id: String,
-    val kind: EnemyKind,
-    val hp: Int,
-    val maxHp: Int,
-    val dmg: Int,
-    val xPos: Float, // 1.0 right edge -> 0.16 barricade
-    val yLane: Float, // 0..1 vertical lane offset
-    val speed: Float,
-    val stunTimer: Float = 0f,
-    val slowTimer: Float = 0f,
-    val hitFlash: Float = 0f
-)
-
-@JsonClass(generateAdapter = true)
-data class FloatingTextState(
-    val id: String,
-    val text: String,
-    val xPos: Float,
-    val yLane: Float,
-    val life: Float,
-    val isCrit: Boolean = false,
-    val isHeal: Boolean = false
-)
-
-@JsonClass(generateAdapter = true)
-data class AutoBattleState(
+data class NightCombatState(
     val active: Boolean = false,
-    val nightNumber: Int = 1,
-    val weather: WeatherType = WeatherType.DESPEJADO,
-    val order: SquadOrder = SquadOrder.FUEGO,
-    val barricadeHp: Int = 200,
-    val barricadeMaxHp: Int = 200,
-    val enemiesRemainingToSpawn: Int = 8,
-    val totalEnemiesForNight: Int = 8,
+    val hordeInitial: Int = 0,
+    val hordeRemaining: Int = 0,
+    val hordeSector: String = "Calle Superior",
+    val hordeDmgPerStrike: Int = 8,
+    val bossActive: Boolean = false,
+    val bossName: String = "",
+    val bossHp: Int = 0,
+    val bossMaxHp: Int = 0,
+    val nightTurnIndex: Int = 0,
+    val roundNumber: Int = 1,
     val killsThisNight: Int = 0,
-    val bossKilledThisNight: Boolean = false,
-    val turretTimer: Float = 0f,
-    val smokeTimer: Float = 0f,
-    val hasteTimer: Float = 0f,
-    val empTimer: Float = 0f,
-    val elapsedSec: Float = 0f,
-    val enemies: List<EnemyUnitState> = emptyList(),
-    val floatingTexts: List<FloatingTextState> = emptyList(),
-    val finished: Boolean = false,
-    val victory: Boolean = false,
-    val statusBanner: String = ""
-)
-
-@JsonClass(generateAdapter = true)
-data class ExpeditionEnemyState(
-    val id: String,
-    val kind: EnemyKind,
-    val hp: Int,
-    val maxHp: Int,
-    val dmg: Int,
-    val inCover: Boolean = false
-)
-
-@JsonClass(generateAdapter = true)
-data class ExpeditionZoneState(
-    val id: String,
-    val name: String,
-    val desc: String,
-    val danger: Int,
-    val scrapReward: Int,
-    val foodReward: Int,
-    val waterReward: Int,
-    val ammoReward: Int,
-    val xpReward: Int
-)
-
-@JsonClass(generateAdapter = true)
-data class TacticalExpeditionState(
-    val active: Boolean = false,
-    val zoneId: String = "",
-    val zoneName: String = "",
-    val noise: Int = 10,
-    val ammoLeft: Int = 12,
-    val playerInCover: Boolean = false,
-    val soloMode: Boolean = false,
-    val enemies: List<ExpeditionEnemyState> = emptyList(),
-    val lootScrap: Int = 0,
-    val lootFood: Int = 0,
-    val lootWater: Int = 0,
-    val lootAmmo: Int = 0,
-    val lootXp: Int = 0,
-    val battleLog: List<String> = emptyList(),
-    val finished: Boolean = false,
-    val won: Boolean = false
+    val bitesThisNight: Int = 0
 )
 
 @JsonClass(generateAdapter = true)
 data class RunSnapshot(
     val sessionId: String = "",
-    val roomName: String = "Refugio-86",
+    val roomName: String = "Búnker-86",
     val isMultiplayer: Boolean = false,
     val betrayalEnabled: Boolean = true,
     val nightNumber: Int = 1,
+    val phase: GamePhase = GamePhase.DIA,
     val weather: WeatherType = WeatherType.DESPEJADO,
-    val food: Int = 12,
-    val water: Int = 12,
-    val energy: Int = 60,
-    val ammo: Int = 40,
+    val food: Int = 14,
+    val water: Int = 14,
+    val energy: Int = 35,
+    val ammo: Int = 42,
+    val sharedScrap: Int = 35,
     val medkits: Int = 3,
-    val sharedScrap: Int = 40,
-    val noiseLevel: Int = 15,
+    val antibiotics: Int = 2,
+    val calmingItems: Int = 3,
+    val noiseLevel: Int = 12,
     val barricadeHp: Int = 220,
     val barricadeMaxHp: Int = 220,
     val rooms: List<ShelterRoomState> = emptyList(),
-    val fighters: List<SquadFighterState> = emptyList(),
+    val survivors: List<SurvivorState> = emptyList(),
+    val turnIndex: Int = 0, // strict linear turn order 0..7!
     val dayEvent: DayEventState? = null,
-    val eventVotes: Map<String, String> = emptyMap(),
-    val expedition: TacticalExpeditionState = TacticalExpeditionState(),
-    val battle: AutoBattleState = AutoBattleState(),
-    val chronicle: List<String> = emptyList(),
+    val pendingRequests: List<PendingRequest> = emptyList(),
+    val consoleLog: List<ConsoleEntry> = emptyList(),
+    val nightCombat: NightCombatState = NightCombatState(),
     val totalRunKills: Int = 0,
+    val totalRescues: Int = 0,
+    val totalDeaths: Int = 0,
     val runEnded: Boolean = false,
     val runVictory50: Boolean = false,
-    val gameOverTitle: String = "",
-    val gameOverSummary: String = "",
-    val lastDawnXp: Int = 0,
-    val lastDawnScrap: Int = 0,
-    val lastDawnTape: String = ""
-)
+    val endTitle: String = "",
+    val endSummary: String = ""
+) {
+    fun currentTurnSurvivor(): SurvivorState? = survivors.getOrNull(turnIndex)
+    fun livingSurvivors(): List<SurvivorState> = survivors.filter { it.lifeStatus == LifeStatus.VIVO }
+    fun canSurrender(): Boolean = livingSurvivors().size <= 1 || barricadeHp <= 0 || nightNumber >= 1
+}
 
 @JsonClass(generateAdapter = true)
 data class DiscoveredRoom(
@@ -439,14 +554,22 @@ data class LanJoinPayload(
     val playerId: String,
     val name: String,
     val roleId: RoleId,
-    val petId: PetId,
     val level: Int,
     val maxHp: Int,
     val attack: Int,
     val defense: Int,
     val critChance: Int,
-    val attackSpeed: Float,
+    val antiStress: Int,
+    val noiseReduce: Int,
     val weaponName: String,
-    val weaponLevel: Int,
-    val isShotgun: Boolean
+    val weaponRarity: ItemRarity,
+    val weaponStars: Int,
+    val weaponUpgrade: Int,
+    val isMelee: Boolean,
+    val petName: String? = null,
+    val petSpecies: PetSpecies? = null,
+    val petBonusAtq: Int = 0,
+    val petBonusDef: Int = 0,
+    val petBonusAntiStress: Int = 0,
+    val petBonusLoot: Int = 0
 )
