@@ -264,7 +264,64 @@ object ConsoleTurnEngine {
     }
 
     /**
+     * Realistic AI teammate response to an active request based on trust, HP, stress,
+     * medical status, zone danger, and stock availability.
+     */
+    fun decideAiRequestResponse(
+        run: RunSnapshot,
+        req: PendingRequest,
+        responderId: String,
+        random: Random = Random.Default
+    ): Boolean {
+        val responder = run.survivors.firstOrNull { it.id == responderId } ?: return false
+        if (responder.isHuman || responder.lifeStatus != LifeStatus.VIVO || responderId == req.fromId) return false
+        val hpRatio = if (responder.maxHp > 0) responder.hp.toFloat() / responder.maxHp else 1f
+        val requester = run.survivors.firstOrNull { it.id == req.fromId }
+
+        return when (req.kind) {
+            RequestKind.RESCATE_SECUESTRO -> {
+                var chance = 66 + (responder.trustScore - 50) / 2
+                if (hpRatio < 0.35f) chance -= 22
+                if (responder.medicalStatus == MedicalStatus.INFECCION) chance -= 16
+                if (responder.stress >= 75) chance -= 14
+                random.nextInt(100) < chance.coerceIn(20, 95)
+            }
+            RequestKind.EXPEDICION_GRUPAL -> {
+                val danger = GameCatalog.zoneById(req.zoneId.orEmpty()).danger
+                var chance = 58 + (responder.trustScore - 50) / 2 - (danger - 1) * 7
+                if (hpRatio < 0.45f) chance -= 20
+                if (responder.medicalStatus == MedicalStatus.HERIDO) chance -= 12
+                if (responder.medicalStatus == MedicalStatus.INFECCION) chance -= 20
+                if (responder.stress >= 65) chance -= 16
+                if (responder.roleId == RoleId.EXPLORADOR || responder.roleId == RoleId.SAQUEADOR || responder.roleId == RoleId.ATLETA) chance += 14
+                random.nextInt(100) < chance.coerceIn(15, 92)
+            }
+            RequestKind.ARTICULO, RequestKind.AYUDA_EVENTO -> {
+                val item = req.itemType ?: ResourceItemType.BOTIQUIN
+                val hasStock = when (item) {
+                    ResourceItemType.COMIDA -> run.food >= req.amount
+                    ResourceItemType.AGUA -> run.water >= req.amount
+                    ResourceItemType.MUNICION -> run.ammo >= req.amount
+                    ResourceItemType.ENERGIA -> run.energy >= req.amount
+                    ResourceItemType.CHATARRA -> run.sharedScrap >= req.amount
+                    ResourceItemType.BOTIQUIN -> run.medkits >= req.amount
+                    ResourceItemType.ANTIBIOTICO -> run.antibiotics >= req.amount
+                    ResourceItemType.CALMANTE -> run.calmingItems >= req.amount
+                }
+                if (!hasStock) return false
+                var chance = 65 + (responder.trustScore - 50) / 2
+                if (requester != null && (requester.medicalStatus != MedicalStatus.SANO || requester.hp < requester.maxHp * 0.5f)) {
+                    chance += 18
+                }
+                if (responder.stress >= 75) chance -= 12
+                random.nextInt(100) < chance.coerceIn(25, 95)
+            }
+        }
+    }
+
+    /**
      * Handles accept/reject on a pending request.
+     * - Strictly prevents the requester from answering their own request or skipping queue order.
      * - If exclusive and accepted: fulfills & cancels remaining queue.
      * - If rejected: automatically passes to next living survivor in queue and logs it!
      * - For group expeditions & kidnapping rescues: runs the real multi-survivor mission once queue completes (or someone joins)!
@@ -277,6 +334,8 @@ object ConsoleTurnEngine {
         random: Random = Random.Default
     ): TurnResult {
         val req = run.pendingRequests.firstOrNull { it.id == requestId && !it.resolved } ?: return TurnResult(run)
+        if (responderId == req.fromId) return TurnResult(run)
+        if (req.currentTargetId != null && req.currentTargetId != responderId) return TurnResult(run)
         val responder = run.survivors.firstOrNull { it.id == responderId } ?: return TurnResult(run)
         var cur = run
 

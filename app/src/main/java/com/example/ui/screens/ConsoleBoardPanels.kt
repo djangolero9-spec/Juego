@@ -233,10 +233,14 @@ fun CompactSupplyPanel(
 fun InlineRequestCard(
     req: PendingRequest,
     myId: String,
+    targetName: String,
+    targetIsAi: Boolean,
     canRespond: Boolean,
     onRespond: (String, Boolean) -> Unit
 ) {
     val accent = if (req.kind == RequestKind.RESCATE_SECUESTRO) NeonCoral else NixieAmber
+    val acceptedCount = req.acceptedIds.size
+    val rejectedCount = req.rejectedIds.size
     CrtCard(
         borderColor = accent,
         backgroundColor = if (req.kind == RequestKind.RESCATE_SECUESTRO) NeonCoralContainer.copy(alpha = 0.85f) else NixieAmberContainer.copy(alpha = 0.85f)
@@ -246,13 +250,34 @@ fun InlineRequestCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(req.kind.label, style = MaterialTheme.typography.labelSmall, color = accent, fontWeight = FontWeight.Bold)
-            if (req.currentTargetId == myId) {
-                Text("TU TURNO", style = MaterialTheme.typography.labelSmall, color = PhosphorMint, fontWeight = FontWeight.Bold)
-            }
+            Text(
+                req.kind.label,
+                style = MaterialTheme.typography.labelSmall,
+                color = accent,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (canRespond) "TU TURNO" else "CONSULTANDO: $targetName",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (canRespond) PhosphorMint else RadioCyan,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         Text(req.title, color = ParchmentText, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
         Text(req.description, color = ParchmentText.copy(alpha = 0.88f), style = MaterialTheme.typography.bodySmall)
+        if (acceptedCount > 0 || rejectedCount > 0) {
+            Text(
+                text = "Respuestas: $acceptedCount aceptan · $rejectedCount rechazan · ${req.candidateQueue.size} en cola",
+                color = MutedAshText,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
         if (req.riskText.isNotBlank()) {
             Text("Riesgo: ${req.riskText}", color = NeonCoral, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
         }
@@ -262,7 +287,7 @@ fun InlineRequestCard(
                     onClick = { onRespond(req.id, true) },
                     colors = ButtonDefaults.buttonColors(containerColor = PhosphorMint, contentColor = PureInk),
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.weight(1f).height(46.dp).testTag("req_accept_${req.id}")
+                    modifier = Modifier.weight(1f).height(48.dp).testTag("req_accept_${req.id}")
                 ) {
                     Text("ACEPTAR", fontWeight = FontWeight.Bold, maxLines = 1)
                 }
@@ -270,10 +295,30 @@ fun InlineRequestCard(
                     onClick = { onRespond(req.id, false) },
                     border = BorderStroke(1.dp, NeonCoral),
                     shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.weight(1f).height(46.dp).testTag("req_reject_${req.id}")
+                    modifier = Modifier.weight(1f).height(48.dp).testTag("req_reject_${req.id}")
                 ) {
                     Text("RECHAZAR", color = NeonCoral, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
+            }
+        } else {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
+                if (targetIsAi) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(14.dp),
+                        color = RadioCyan,
+                        strokeWidth = 2.dp
+                    )
+                }
+                Text(
+                    text = if (targetIsAi) "Esperando respuesta de $targetName..." else "Esperando decisión de $targetName...",
+                    color = RadioCyan,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold
+                )
             }
         }
     }

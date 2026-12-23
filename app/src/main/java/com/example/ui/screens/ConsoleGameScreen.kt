@@ -333,10 +333,13 @@ fun ConsoleGameScreen(
                                 // Urgent inline request card directly inside the board!
                                 topUrgentReq?.let { req ->
                                     item(key = "urgent_${req.id}") {
+                                        val target = run.survivors.firstOrNull { it.id == req.currentTargetId }
                                         InlineRequestCard(
                                             req = req,
                                             myId = myId,
-                                            canRespond = req.currentTargetId == myId || state.netMode == NetMode.SOLO,
+                                            targetName = target?.name ?: "grupo",
+                                            targetIsAi = target != null && !target.isHuman,
+                                            canRespond = req.currentTargetId == myId && req.fromId != myId,
                                             onRespond = onRespondRequest
                                         )
                                     }
@@ -393,7 +396,7 @@ fun ConsoleGameScreen(
                                                     if (ev == null) {
                                                         Text("SITUACIÓN DEL DÍA", style = MaterialTheme.typography.labelSmall, color = PhosphorMint, fontWeight = FontWeight.Bold)
                                                         Text(
-                                                            "Escucha lo que sucede hoy dentro del búnker antes de decidir tu acción.",
+                                                            "Revisa un evento personalizado según tu salud, estrés, ánimo, condición y stats.",
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = MutedAshText
                                                         )
@@ -404,15 +407,9 @@ fun ConsoleGameScreen(
                                                             shape = RoundedCornerShape(10.dp),
                                                             modifier = Modifier.fillMaxWidth().height(50.dp).testTag("request_daily_event_button")
                                                         ) {
-                                                            if (state.isAiLoading) {
-                                                                CircularProgressIndicator(Modifier.size(18.dp), PureInk, strokeWidth = 2.dp)
-                                                                Spacer(Modifier.width(8.dp))
-                                                                Text("SINTONIZANDO...", fontWeight = FontWeight.Bold)
-                                                            } else {
-                                                                Icon(Icons.Default.Radio, contentDescription = null, modifier = Modifier.size(18.dp))
-                                                                Spacer(Modifier.width(6.dp))
-                                                                Text("LEER SITUACIÓN DEL DÍA", fontWeight = FontWeight.Bold, maxLines = 1)
-                                                            }
+                                                            Icon(Icons.Default.Radio, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Text("LEER SITUACIÓN DEL DÍA", fontWeight = FontWeight.Bold, maxLines = 1)
                                                         }
                                                         TextButton(
                                                             onClick = { onSelectDayStage(DayStage.ACCION) },
@@ -421,7 +418,35 @@ fun ConsoleGameScreen(
                                                             Text("Ir directo a Acción →", color = NixieAmber, fontWeight = FontWeight.Bold)
                                                         }
                                                     } else if (!ev.resolved) {
-                                                        Text("${ev.speakerName.uppercase()} · ${ev.title}", color = RadioCyan, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                                        Row(
+                                                            modifier = Modifier.fillMaxWidth(),
+                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                            verticalAlignment = Alignment.CenterVertically
+                                                        ) {
+                                                            Text(
+                                                                "${ev.speakerName.uppercase()} · ${ev.title}",
+                                                                color = RadioCyan,
+                                                                fontWeight = FontWeight.Bold,
+                                                                style = MaterialTheme.typography.titleSmall,
+                                                                modifier = Modifier.weight(1f)
+                                                            )
+                                                            if (ev.conditionTag.isNotBlank()) {
+                                                                Spacer(Modifier.width(6.dp))
+                                                                Surface(
+                                                                    shape = RoundedCornerShape(6.dp),
+                                                                    color = NixieAmberContainer
+                                                                ) {
+                                                                    Text(
+                                                                        ev.conditionTag,
+                                                                        style = MaterialTheme.typography.labelSmall,
+                                                                        color = NixieAmber,
+                                                                        fontWeight = FontWeight.Bold,
+                                                                        maxLines = 1,
+                                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
                                                         Text(ev.story, color = ParchmentText, style = MaterialTheme.typography.bodySmall)
                                                         ev.choices.forEach { c ->
                                                             OutlinedButton(
@@ -594,10 +619,13 @@ fun ConsoleGameScreen(
                                 }
                             } else {
                                 items(pendingReqs, key = { it.id }) { req ->
+                                    val target = run.survivors.firstOrNull { it.id == req.currentTargetId }
                                     InlineRequestCard(
                                         req = req,
                                         myId = myId,
-                                        canRespond = req.currentTargetId == myId || state.netMode == NetMode.SOLO,
+                                        targetName = target?.name ?: "grupo",
+                                        targetIsAi = target != null && !target.isHuman,
+                                        canRespond = req.currentTargetId == myId && req.fromId != myId,
                                         onRespond = onRespondRequest
                                     )
                                 }

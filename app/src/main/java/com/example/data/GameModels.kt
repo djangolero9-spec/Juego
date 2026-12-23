@@ -436,6 +436,7 @@ data class DayEventState(
     val story: String,
     val speakerName: String = "Radio 86",
     val weatherHint: String = "DESPEJADO",
+    val conditionTag: String = "",
     val choices: List<DayChoiceState> = emptyList(),
     val resolved: Boolean = false
 )
@@ -528,7 +529,8 @@ data class RunSnapshot(
     val runEnded: Boolean = false,
     val runVictory50: Boolean = false,
     val endTitle: String = "",
-    val endSummary: String = ""
+    val endSummary: String = "",
+    val recentEventKeys: List<String> = emptyList()
 ) {
     fun currentTurnSurvivor(): SurvivorState? = survivors.getOrNull(turnIndex)
     fun livingSurvivors(): List<SurvivorState> = survivors.filter { it.lifeStatus == LifeStatus.VIVO }

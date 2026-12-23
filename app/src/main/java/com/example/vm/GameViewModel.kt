@@ -4,7 +4,6 @@ import android.app.Application
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.ai.StoryDirectorAi
 import com.example.audio.SfxType
 import com.example.audio.VoiceAndSfxEngine
 import com.example.data.*
@@ -92,7 +91,6 @@ data class GameUiState(
 class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val db = GameDatabase.getInstance(application)
     private val repo = GameRepository(db.gameDao())
-    private val storyAi = StoryDirectorAi()
     private val onlineRepo = OnlineRoomRepository(application)
     val audio = VoiceAndSfxEngine(application)
 
@@ -102,6 +100,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private val knownEntryIds = LinkedHashSet<String>()
     private val pendingQueue = ArrayDeque<ConsoleEntry>()
     private var typewriterJob: Job? = null
+    private var aiRequestJob: Job? = null
 
     private var onlineRoomJob: Job? = null
     private var onlineActionsJob: Job? = null
@@ -483,6 +482,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 )
             }
             resetConsolePlayback(fixed)
+            scheduleAiRequestProcessingIfNeeded()
         }
     }
 
@@ -785,6 +785,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun leaveLan() = leaveAllMultiplayer()
 
     fun leaveAllMultiplayer() {
+        aiRequestJob?.cancel()
+        aiRequestJob = null
         onlineRoomJob?.cancel()
         onlineActionsJob?.cancel()
         onlineRoomJob = null
@@ -977,33 +979,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val run = s.run ?: return
         val actor = run.currentTurnSurvivor() ?: return
         if (s.isAnyClient) {
-            _uiState.update { it.copy(toast = "Esperando la transmisión del anfitrión.") }
+            _uiState.update { it.copy(toast = "Esperando la situación del anfitrión.") }
             return
         }
-        viewModelScope.launch {
-            audio.playSfx(SfxType.RADIO_STATIC)
-            _uiState.update { it.copy(isAiLoading = true, aiStatus = "Sintonizando FM-86...", errorBanner = null) }
-            if (s.netMode == NetMode.HOST) hostServer.broadcastStatus("Sintonizando transmisión diaria...")
-            val res = storyAi.generateTurnEvent(run, actor) { progress ->
-                _uiState.update { it.copy(aiStatus = progress) }
-            }
-            if (s.netMode == NetMode.HOST) hostServer.broadcastStatus("")
-            res.onSuccess { ev ->
-                val weather = runCatching { WeatherType.valueOf(ev.weatherHint) }.getOrDefault(run.weather)
-                commitRun(run.copy(dayEvent = ev, weather = weather))
-                _uiState.update { it.copy(isAiLoading = false, aiStatus = "", dayStage = DayStage.SITUACION) }
-                audio.speakCharacter(actor.roleId, ev.title, force = true)
-            }.onFailure { err ->
-                Log.e("GameViewModel", "Turn daily event error", err)
-                _uiState.update {
-                    it.copy(
-                        isAiLoading = false,
-                        aiStatus = "",
-                        errorBanner = err.localizedMessage ?: "No se pudo recibir la transmisión de hoy. Reintenta."
-                    )
-                }
-            }
+        audio.playSfx(SfxType.RADIO_STATIC)
+        val generated = LocalEventDeck.generateEvent(run, actor)
+        val updatedKeys = (run.recentEventKeys + generated.coreKey).takeLast(28)
+        commitRun(run.copy(dayEvent = generated.event, recentEventKeys = updatedKeys))
+        _uiState.update {
+            it.copy(
+                isAiLoading = false,
+                aiStatus = "",
+                errorBanner = null,
+                dayStage = DayStage.SITUACION
+            )
         }
+        audio.speakCharacter(actor.roleId, generated.event.title, force = true)
     }
 
     fun resolveDayEventChoice(choiceId: String) {
@@ -1080,6 +1071,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             sendClientAction(LanProtocol.PKT_SURRENDER)
             return
         }
+        aiRequestJob?.cancel()
+        aiRequestJob = null
         val ended = ConsoleTurnEngine.surrenderCampaign(run)
         updateProfile { it.copy(totalDeaths = it.totalDeaths + 1, bestNight = maxOf(it.bestNight, ended.nightNumber)) }
         commitRun(ended)
@@ -1122,18 +1115,52 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private fun scheduleAiRequestProcessingIfNeeded() {
+        val state = _uiState.value
+        if (state.isAnyClient) return
+        val run = state.run ?: return
+        if (run.runEnded) return
+        val hasAiTarget = run.pendingRequests.any { req ->
+            !req.resolved && req.currentTargetId != null &&
+                run.survivors.any { it.id == req.currentTargetId && !it.isHuman && it.lifeStatus == LifeStatus.VIVO }
+        }
+        if (!hasAiTarget || aiRequestJob?.isActive == true) return
+
+        aiRequestJob = viewModelScope.launch {
+            while (true) {
+                delay(900L)
+                val curState = _uiState.value
+                if (curState.isAnyClient) break
+                val curRun = curState.run ?: break
+                if (curRun.runEnded) break
+                val req = curRun.pendingRequests.firstOrNull { r ->
+                    !r.resolved && r.currentTargetId != null &&
+                        curRun.survivors.any { it.id == r.currentTargetId && !it.isHuman && it.lifeStatus == LifeStatus.VIVO }
+                } ?: break
+                val targetId = req.currentTargetId ?: break
+                val accept = ConsoleTurnEngine.decideAiRequestResponse(curRun, req, targetId)
+                audio.playSfx(if (accept) SfxType.GOOD_EVENT else SfxType.CLICK)
+                val res = ConsoleTurnEngine.respondToRequest(curRun, targetId, req.id, accept)
+                applyLootToHostIfApplicable(res.lootOutcome, res.run.nightNumber)
+                commitRun(res.run)
+            }
+        }
+    }
+
     private fun commitRun(run: RunSnapshot) {
         _uiState.update { it.copy(run = run) }
         enqueueNewEntries(run)
         if (_uiState.value.netMode == NetMode.HOST) hostServer.broadcastRun(run)
         if (_uiState.value.netMode == NetMode.ONLINE_HOST) pushOnlineSnapshot(run)
         viewModelScope.launch { repo.saveRun(run) }
+        scheduleAiRequestProcessingIfNeeded()
     }
 
     override fun onCleared() {
         super.onCleared()
         Firebase.auth.removeAuthStateListener(authListener)
         typewriterJob?.cancel()
+        aiRequestJob?.cancel()
         onlineRoomJob?.cancel()
         onlineActionsJob?.cancel()
         hostServer.stop()

@@ -174,4 +174,53 @@ class GameEngineTest {
         }
         return totalNightReached.toDouble() / runs
     }
+
+    @Test
+    fun groupExpeditionBlocksSelfAcceptAndAiQueueCompletes() {
+        val prof = PlayerProfileState(playerId = "h1", alias = "Franco", roleId = RoleId.MEDICO)
+        val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
+        var run = ConsoleTurnEngine.startNewRun("Búnker-Solo", false, true, listOf(me))
+
+        run = ConsoleTurnEngine.createRequest(run, me.id, RequestKind.EXPEDICION_GRUPAL, zoneId = "residencial", exclusive = false)
+        val req = run.pendingRequests.first()
+        assertFalse(req.candidateQueue.contains(me.id))
+        assertNotEquals(me.id, req.currentTargetId)
+
+        // Attempting to self-accept must be ignored!
+        val afterSelf = ConsoleTurnEngine.respondToRequest(run, me.id, req.id, accept = true, random = Random(7)).run
+        assertEquals(req.currentTargetId, afterSelf.pendingRequests.first().currentTargetId)
+        assertTrue(afterSelf.pendingRequests.first().acceptedIds.isEmpty())
+
+        // Stepping AI responses resolves the expedition cleanly without looping!
+        val rnd = Random(7)
+        var steps = 0
+        while (!run.pendingRequests.first { it.id == req.id }.resolved && steps < 10) {
+            val activeReq = run.pendingRequests.first { it.id == req.id }
+            val targetId = activeReq.currentTargetId!!
+            val accept = ConsoleTurnEngine.decideAiRequestResponse(run, activeReq, targetId, rnd)
+            run = ConsoleTurnEngine.respondToRequest(run, targetId, req.id, accept, rnd).run
+            steps++
+        }
+        assertTrue("Expected expedition request to resolve within queue size", run.pendingRequests.first { it.id == req.id }.resolved)
+    }
+
+    @Test
+    fun localEventDeckAdaptsToConditionAndAvoidsRecentRepeats() {
+        assertTrue("Expected at least 60 handcrafted cores", LocalEventCores.ALL.size >= 60)
+        val prof = PlayerProfileState(playerId = "h1", alias = "Franco", roleId = RoleId.MEDICO)
+        val baseMe = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
+        val hurtMe = baseMe.copy(hp = 28, medicalStatus = MedicalStatus.HERIDO, stress = 78)
+        var run = ConsoleTurnEngine.startNewRun("Búnker-Local", false, true, listOf(hurtMe))
+
+        val seenKeys = mutableListOf<String>()
+        val rnd = Random(99)
+        repeat(25) {
+            val gen = LocalEventDeck.generateEvent(run, hurtMe, rnd)
+            assertFalse("Expected unique non-repeating core key: ${gen.coreKey}", gen.coreKey in seenKeys)
+            assertEquals(3, gen.event.choices.size)
+            assertTrue(gen.event.conditionTag.contains("MED"))
+            seenKeys.add(gen.coreKey)
+            run = run.copy(recentEventKeys = (run.recentEventKeys + gen.coreKey).takeLast(28))
+        }
+    }
 }
