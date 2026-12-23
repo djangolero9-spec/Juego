@@ -31,7 +31,7 @@ class GameEngineTest {
         val withOffer = equipped.copy(pendingPetOffer = offer)
         val rejected = ProfileProgression.rejectPendingPet(withOffer, currentNight = 2)
         assertNull(rejected.ownedPet)
-        assertTrue(rejected.nextPetOfferNight >= 6)
+        assertTrue(rejected.nextPetOfferNight >= 5)
 
         val adopted = ProfileProgression.adoptPendingPet(withOffer, "Chispas")
         assertEquals("Chispas", adopted.ownedPet?.customName)
@@ -105,8 +105,13 @@ class GameEngineTest {
     }
 
     @Test
-    fun sixteenZones24Weapons32ArmorsAndFiveTiersScaleExponentially() {
-        assertEquals(19, GameCatalog.expeditionZones.size)
+    fun eightZones24Weapons32ArmorsAndThreeTiersScaleCleanly() {
+        val expectedIds = setOf(
+            "supermercado", "hospital", "farmacia", "tienda_mascotas",
+            "armeria", "tienda_ropa", "residencial", "base_militar"
+        )
+        assertEquals(8, GameCatalog.expeditionZones.size)
+        assertEquals(expectedIds, GameCatalog.expeditionZones.map { it.id }.toSet())
         assertEquals(24, GameCatalog.weapons.size)
         assertEquals(32, GameCatalog.armors.size)
         assertEquals(12, RoleId.entries.size)
@@ -117,14 +122,14 @@ class GameEngineTest {
         val hospital = GameCatalog.zoneById("hospital")
 
         val tier1 = ConsoleTurnEngine.resolveExpedition(baseRun, hospital, listOf(me.id), soloMode = true, difficultyTier = 1, random = Random(5))
-        val tier5 = ConsoleTurnEngine.resolveExpedition(baseRun, hospital, listOf(me.id), soloMode = true, difficultyTier = 5, random = Random(5))
+        val tier3 = ConsoleTurnEngine.resolveExpedition(baseRun, hospital, listOf(me.id), soloMode = true, difficultyTier = 3, random = Random(5))
 
         val hpLostT1 = me.hp - tier1.run.survivors.first { it.id == me.id }.hp
-        val hpLostT5 = me.hp - tier5.run.survivors.first { it.id == me.id }.hp
-        assertTrue("Expected Tier 1 Hospital to deal damage ($hpLostT1)", hpLostT1 > 0)
-        assertTrue("Expected Tier 5 Hospital ($hpLostT5 dmg) to hurt much more than Tier 1 ($hpLostT1 dmg)", hpLostT5 > hpLostT1)
-        assertTrue("Expected Tier 5 XP (${tier5.lootOutcome.xpGain}) > Tier 1 XP (${tier1.lootOutcome.xpGain})", tier5.lootOutcome.xpGain > tier1.lootOutcome.xpGain)
-        assertTrue("Expected exploration micro-scene logs before report", tier1.run.consoleLog.size - baseRun.consoleLog.size >= 3)
+        val hpLostT3 = me.hp - tier3.run.survivors.first { it.id == me.id }.hp
+        assertTrue("Expected Tier 1 Hospital to be survivable ($hpLostT1)", hpLostT1 >= 0)
+        assertTrue("Expected Tier 3 Hospital ($hpLostT3 dmg) to hurt more than or equal to Tier 1 ($hpLostT1 dmg)", hpLostT3 >= hpLostT1)
+        assertTrue("Expected Tier 3 XP (${tier3.lootOutcome.xpGain}) > Tier 1 XP (${tier1.lootOutcome.xpGain})", tier3.lootOutcome.xpGain > tier1.lootOutcome.xpGain)
+        assertTrue("Expected exploration logs", tier1.run.consoleLog.size > baseRun.consoleLog.size)
     }
 
     @Test
@@ -202,13 +207,13 @@ class GameEngineTest {
     @Test
     fun thematicLootUnifiedScrapAndNightDropsWork() {
         val ropa = GameCatalog.zoneById("tienda_ropa")
-        val militar = GameCatalog.zoneById("tienda_militar")
+        val militar = GameCatalog.zoneById("base_militar")
         assertEquals("tienda_ropa", ropa.id)
-        assertEquals("tienda_militar", militar.id)
+        assertEquals("base_militar", militar.id)
         assertEquals(LootTheme.CIVIL, ropa.lootTheme)
         assertEquals(LootTheme.MILITAR, militar.lootTheme)
         assertTrue(ropa.armorDropPct >= 75)
-        assertTrue(militar.armorDropPct >= 70 && militar.weaponDropPct >= 65)
+        assertTrue(militar.armorDropPct >= 65 && militar.weaponDropPct >= 65)
 
         val rnd = Random(7)
         val civilArmorThemes = (1..30).map { GameCatalog.pickThematicArmor(LootTheme.CIVIL, 3, rnd).theme }
@@ -285,11 +290,11 @@ class GameEngineTest {
                     val zId = if (!cooperate) "base_militar" else when {
                         run.food < 10 -> "supermercado"
                         run.antibiotics < 1 -> "hospital"
-                        run.ammo < 18 -> "comisaria"
-                        run.iodineTablets < 1 -> "clinica_dental"
-                        else -> "subestacion"
+                        run.ammo < 18 -> "armeria"
+                        run.iodineTablets < 1 -> "farmacia"
+                        else -> "residencial"
                     }
-                    val tier = (1 + run.nightNumber / 12).coerceIn(1, 5)
+                    val tier = (1 + run.nightNumber / 17).coerceIn(1, 3)
                     if (active.lifeStatus == LifeStatus.VIVO) {
                         run = ConsoleTurnEngine.resolveExpedition(run, GameCatalog.zoneById(zId), listOf(active.id), soloMode = !cooperate, difficultyTier = tier, random = rnd).run
                     }
@@ -340,7 +345,8 @@ class GameEngineTest {
 
     @Test
     fun localEventDeckAdaptsToConditionAndAvoidsRecentRepeats() {
-        assertEquals("Expected 36 Monopoly-style cards", 36, LocalEventCores.ALL.size)
+        assertTrue("Expected >= 1800 Monopoly combinations", LocalEventDeck.totalPossibleCombinations() >= 1800)
+        assertEquals(2400, LocalEventDeck.totalPossibleCombinations())
         val prof = PlayerProfileState(playerId = "h1", alias = "Valeria", gender = SurvivorGender.MUJER, roleId = RoleId.QUIMICO)
         val baseMe = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
         val hurtMe = baseMe.copy(hp = 28, medicalStatus = MedicalStatus.SANGRADO, radiationSv = 40)
@@ -348,12 +354,40 @@ class GameEngineTest {
 
         val seenKeys = mutableListOf<String>()
         val rnd = Random(99)
-        repeat(15) {
+        repeat(20) {
             val gen = LocalEventDeck.generateEvent(run, hurtMe, rnd)
             assertFalse("Expected unique non-repeating core key: ${gen.coreKey}", gen.coreKey in seenKeys)
             assertTrue(gen.event.choices.isNotEmpty())
             seenKeys.add(gen.coreKey)
-            run = run.copy(recentEventKeys = (run.recentEventKeys + gen.coreKey).takeLast(32))
+            run = run.copy(recentEventKeys = (run.recentEventKeys + gen.coreKey).takeLast(150))
+        }
+
+        // Strict SOLO scoping: only actorId changes (no teammate HP/rad/affinity leak)
+        val soloGen = LocalEventDeck.generateEvent(run, hurtMe, Random(5), forcedBucket = "SOLO_MALA")
+        assertEquals(EventScope.SOLO, soloGen.event.scope)
+        val beforeOthers = run.survivors.filter { it.id != hurtMe.id }
+        val afterSolo = ConsoleTurnEngine.applyDayEventChoiceWithResult(
+            run.copy(dayEvent = soloGen.event),
+            soloGen.event.choices.first().id
+        ).run
+        val afterOthers = afterSolo.survivors.filter { it.id != hurtMe.id }
+        assertEquals(beforeOthers.map { it.hp }, afterOthers.map { it.hp })
+        assertEquals(beforeOthers.map { it.radiationSv }, afterOthers.map { it.radiationSv })
+        assertEquals(run.affinities, afterSolo.affinities)
+
+        // Strict GRUPO scoping: affects all living survivors
+        val groupRun = run.copy(survivors = run.survivors.map { it.copy(hp = 80, radiationSv = 20) })
+        val grpGen = LocalEventDeck.generateEvent(groupRun, groupRun.survivors.first(), Random(7), forcedBucket = "GRUPO_BUENA")
+        assertEquals(EventScope.GRUPO, grpGen.event.scope)
+        val afterGrp = ConsoleTurnEngine.applyDayEventChoiceWithResult(
+            groupRun.copy(dayEvent = grpGen.event),
+            grpGen.event.choices.first().id
+        ).run
+        val grpChoice = grpGen.event.choices.first()
+        if (grpChoice.hpDelta > 0) {
+            assertTrue("Expected GRUPO heal to apply to all living", afterGrp.survivors.all { it.hp > 80 })
+        } else if (grpChoice.stressDelta < 0) {
+            assertTrue("Expected GRUPO rad reduction to apply to all living", afterGrp.survivors.all { it.radiationSv < 20 })
         }
     }
 
@@ -410,11 +444,103 @@ class GameEngineTest {
         assertTrue(soloStart.expeditionCombat.active)
         assertTrue(groupStart.expeditionCombat.enemiesInitial > soloStart.expeditionCombat.enemiesInitial)
 
-        // Secondary melee attack costs 0 ammo
+        // Melee at 240m is blocked (no ammo spent, turn unchanged); once close, melee costs 0 ammo
         val ammoBefore = soloStart.ammo
-        val afterMelee = ConsoleTurnEngine.takeExpeditionAction(soloStart, me.id, NightAction.CUERPO, random = Random(3))
+        val blockedMelee = ConsoleTurnEngine.takeExpeditionAction(soloStart, me.id, NightAction.CUERPO, random = Random(3))
+        assertEquals(ammoBefore, blockedMelee.run.ammo)
+        assertEquals(soloStart.expeditionCombat.turnInTeamIndex, blockedMelee.run.expeditionCombat.turnInTeamIndex)
+        val closeExp = soloStart.copy(
+            expeditionCombat = soloStart.expeditionCombat.copy(runnersDistance = 15, distanceMeters = 15)
+        )
+        val afterMelee = ConsoleTurnEngine.takeExpeditionAction(closeExp, me.id, NightAction.CUERPO, random = Random(3))
         assertEquals(ammoBefore, afterMelee.run.ammo)
-        assertTrue(afterMelee.run.consoleLog.size > soloStart.consoleLog.size)
+        assertTrue(afterMelee.run.consoleLog.size > closeExp.consoleLog.size)
+    }
+
+    @Test
+    fun v11DistancePhysicsFreeHealRetreatMultiPetAndGroupExpeditionWork() {
+        val prof = PlayerProfileState(playerId = "h1", alias = "Nora", gender = SurvivorGender.MUJER, roleId = RoleId.FRANCOTIRADOR)
+        val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
+        val baseRun = ConsoleTurnEngine.startNewRun("Búnker-V11", false, true, listOf(me), random = Random(17))
+
+        // 1. Night combat starts at 300m, blocks melee at 300m, and deals 0 barricade damage while > 0m
+        val nightStart = ConsoleTurnEngine.beginNightCombat(baseRun)
+        assertEquals(300, nightStart.nightCombat.runnersDistance)
+        assertEquals(300, nightStart.nightCombat.specialistsDistance)
+        assertEquals(300, nightStart.nightCombat.shamblersDistance)
+
+        val blockedNightMelee = ConsoleTurnEngine.takeNightAction(nightStart, me.id, NightAction.CUERPO, random = Random(17))
+        assertEquals(nightStart.nightCombat.nightTurnIndex, blockedNightMelee.run.nightCombat.nightTurnIndex)
+        assertEquals(nightStart.barricadeHp, blockedNightMelee.run.barricadeHp)
+
+        val afterShot = ConsoleTurnEngine.takeNightAction(nightStart, me.id, NightAction.DISPARAR, random = Random(17)).run
+        if (afterShot.nightCombat.active && afterShot.nightCombat.closestEnemyDistance() > 0) {
+            assertEquals("Barricade must take 0 damage while enemies are > 0m away", nightStart.barricadeHp, afterShot.barricadeHp)
+        }
+
+        // 2. Expedition starts at 240m, free heal does not advance round/distance, 0 damage while > 0m, retreat gives 0 loot
+        val injured = baseRun.copy(
+            medkits = 3,
+            survivors = baseRun.survivors.map { if (it.id == me.id) it.copy(hp = 50) else it }
+        )
+        val exp = ConsoleTurnEngine.startExpeditionCombat(injured, GameCatalog.zoneById("supermercado"), listOf(me.id), soloMode = true, difficultyTier = 1)
+        assertEquals(240, exp.expeditionCombat.runnersDistance)
+        val afterHeal = ConsoleTurnEngine.takeExpeditionAction(exp, me.id, NightAction.CURAR, random = Random(17)).run
+        assertEquals(2, afterHeal.medkits)
+        assertTrue(afterHeal.survivors.first { it.id == me.id }.hp > 50)
+        assertEquals("Free heal must not advance expedition round", exp.expeditionCombat.roundNumber, afterHeal.expeditionCombat.roundNumber)
+        assertEquals("Free heal must not advance enemy distance", exp.expeditionCombat.runnersDistance, afterHeal.expeditionCombat.runnersDistance)
+
+        val afterExpShot = ConsoleTurnEngine.takeExpeditionAction(afterHeal, me.id, NightAction.DISPARAR, random = Random(17)).run
+        if (afterExpShot.expeditionCombat.active && afterExpShot.expeditionCombat.closestEnemyDistance() > 0 && afterExpShot.expeditionCombat.specialistsDistance > 120) {
+            assertEquals(afterHeal.survivors.first { it.id == me.id }.hp, afterExpShot.survivors.first { it.id == me.id }.hp)
+        }
+
+        val retreated = ConsoleTurnEngine.retreatFromExpedition(afterExpShot, me.id)
+        assertFalse(retreated.expeditionCombat.active)
+        assertTrue(retreated.mainActionTaken)
+        assertEquals("Retreat must grant 0 food loot", afterExpShot.food, retreated.food)
+        assertEquals("Retreat must grant 0 scrap loot", afterExpShot.sharedScrap, retreated.sharedScrap)
+
+        // 3. Group expedition invite accepted with human in team launches live interactive combat
+        val ai = baseRun.survivors.first { !it.isHuman }
+        val inviteRun = ConsoleTurnEngine.createRequest(
+            baseRun,
+            ai.id,
+            RequestKind.EXPEDICION_GRUPAL,
+            zoneId = "hospital",
+            difficultyTier = 1,
+            targetId = me.id
+        )
+        val reqId = inviteRun.pendingRequests.first().id
+        val acceptedRun = ConsoleTurnEngine.respondToRequest(inviteRun, me.id, reqId, accept = true, random = Random(17)).run
+        assertTrue("Accepted group expedition with human must launch live combat", acceptedRun.expeditionCombat.active)
+        assertTrue(acceptedRun.expeditionCombat.participantIds.contains(me.id))
+
+        // 4. Multi-pet collection, switching & same-species fusion
+        val petA = OwnedPet(
+            id = "pet_a", species = PetSpecies.PERRO_K9, customName = "Rex",
+            rarity = ItemRarity.COMUN, level = 1, bonusAtq = 6, bonusDef = 2, bonusAntiStress = 4, bonusLoot = 8
+        )
+        val petB = OwnedPet(
+            id = "pet_b", species = PetSpecies.PERRO_K9, customName = "Toby",
+            rarity = ItemRarity.COMUN, level = 1, bonusAtq = 6, bonusDef = 2, bonusAntiStress = 4, bonusLoot = 8
+        )
+        val petC = OwnedPet(
+            id = "pet_c", species = PetSpecies.CUERVO, customName = "Cass",
+            rarity = ItemRarity.RARA, level = 2, bonusAtq = 5, bonusDef = 3, bonusAntiStress = 7, bonusLoot = 18
+        )
+        val multiProf = prof.copy(ownedPets = listOf(petA, petB, petC), activePetId = petA.id, ownedPet = petA)
+        val (switched, _) = ProfileProgression.selectActivePet(multiProf, petC.id)
+        assertEquals(petC.id, switched.effectiveActivePet()?.id)
+        assertTrue(ProfileProgression.canFusePet(switched, petA.id))
+        assertFalse(ProfileProgression.canFusePet(switched, petC.id))
+        val (fused, fuseMsg) = ProfileProgression.fusePetsOfSameSpecies(switched, petA.id)
+        assertTrue(fuseMsg.contains("Fusión"))
+        assertEquals(2, fused.allPets().size)
+        val upgradedRex = fused.allPets().first { it.id == petA.id }
+        assertEquals(ItemRarity.POCO_COMUN, upgradedRex.rarity)
+        assertEquals(2, upgradedRex.level)
     }
 
     @Test

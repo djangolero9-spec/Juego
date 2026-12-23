@@ -1,14 +1,28 @@
 package com.example.data
 
+import kotlin.random.Random
+
 internal enum class EventTheme {
     POSITIVA,
-    NEGATIVA,
-    DECISION
+    NEGATIVA
 }
 
-internal data class ChoiceTemplate(
+internal enum class MonopolyBucket(
+    val theme: EventTheme,
+    val scope: EventScope,
+    val badge: String,
+    val scopeLabel: String
+) {
+    SOLO_BUENA(EventTheme.POSITIVA, EventScope.SOLO, "Buena Individual", "Individual · Solo tú"),
+    SOLO_MALA(EventTheme.NEGATIVA, EventScope.SOLO, "Mala Individual", "Individual · Solo tú"),
+    GRUPO_BUENA(EventTheme.POSITIVA, EventScope.GRUPO, "Buena Grupal", "Grupal · Todo el equipo"),
+    GRUPO_MALA(EventTheme.NEGATIVA, EventScope.GRUPO, "Mala Grupal", "Grupal · Todo el equipo")
+}
+
+internal data class MonopolyOutcome(
+    val id: String,
     val label: String,
-    val result: String,
+    val text: String,
     val food: Int = 0,
     val water: Int = 0,
     val scrap: Int = 0,
@@ -22,346 +36,220 @@ internal data class ChoiceTemplate(
     val radSv: Int = 0,
     val xp: Int = 0,
     val affinity: Int = 0,
-    val woundOnPick: MedicalStatus? = null,
-    val riskFailPct: Int = 0,
-    val failResult: String = "",
-    val failHp: Int = 0,
-    val failRadSv: Int = 0,
-    val requestItem: String = "",
-    val favoredStat: StatKey? = null,
-    val favoredRole: RoleId? = null
+    val wound: MedicalStatus? = null
+)
+
+internal data class BucketBlueprint(
+    val bucket: MonopolyBucket,
+    val titlePrefixes: List<String>,
+    val locations: List<String>,
+    val situations: List<String>,
+    val twists: List<String>,
+    val outcomes: List<MonopolyOutcome>,
+    val buttonLabel: String
 )
 
 internal data class EventCore(
     val key: String,
+    val bucket: MonopolyBucket,
     val theme: EventTheme,
     val title: String,
     val speaker: String,
     val body: String,
-    val choices: List<ChoiceTemplate>,
-    val scope: EventScope = EventScope.SOLO
+    val buttonLabel: String,
+    val outcome: MonopolyOutcome,
+    val scope: EventScope
 )
 
 /**
- * Mazo de cartas diarias estilo Monopoly (36 cartas cortas, directas y sin ruido narrativo):
- * - 12 Positivas (recursos, botiquines, yodo, alimento mascota, XP)
- * - 12 Negativas (daño, radiación Sv, heridas, pérdida de suministros)
- * - 12 Decisiones rápidas (riesgo/recompensa claro)
+ * Generador combinatorio de cartas diarias estilo Monopoly (1986).
+ * 4 mazos claros: Buena Individual, Mala Individual, Buena Grupal, Mala Grupal.
+ * 6 lugares × 5 situaciones × 4 giros × 5 resultados = 600 por mazo → 2,400 cartas únicas.
  */
 internal object LocalEventCores {
-    val ALL: List<EventCore> = listOf(
-        // === POSITIVAS (12) ===
-        EventCore(
-            "pos_botin_olvidado", EventTheme.POSITIVA, "Botín Olvidado", "Conducto",
-            "Encontraste una caja sellada del anterior dueño escondida en el conducto de ventilación.",
-            listOf(
-                ChoiceTemplate("Abrir la caja", "Rescatas chatarra y un botiquín intacto.", scrap = 18, med = 1, xp = 12)
-            )
-        ),
-        EventCore(
-            "pos_yodo_oculto", EventTheme.POSITIVA, "Lluvia de Suerte", "Panel Falso",
-            "Tras un panel falso aparece un frasco intacto de pastillas de yodo antirradiación.",
-            listOf(
-                ChoiceTemplate("Guardar las pastillas", "Refuerza la reserva médica contra la ceniza nuclear.", iodine = 2, xp = 15)
-            )
-        ),
-        EventCore(
-            "pos_despensa", EventTheme.POSITIVA, "Reserva Intacta", "Almacén",
-            "Al mover una estantería vencida aparecen latas de conserva y botellas de agua selladas.",
-            listOf(
-                ChoiceTemplate("Anotar en inventario", "Sumas raciones limpias para todo el refugio.", food = 3, water = 3, xp = 10)
-            )
-        ),
-        EventCore(
-            "pos_cargadores", EventTheme.POSITIVA, "Cargadores de 1986", "Armería",
-            "En un cajón metálico descubres dos cargadores secos y listos para usar.",
-            listOf(
-                ChoiceTemplate("Recoger munición", "Más potencia de fuego para las próximas rondas.", ammo = 10, xp = 10)
-            )
-        ),
-        EventCore(
-            "pos_croquetas", EventTheme.POSITIVA, "Saco de Croquetas", "Sótano",
-            "Encuentras dos bolsas selladas de alimento para mascota bajo una lona seca.",
-            listOf(
-                ChoiceTemplate("Guardar alimento", "Útil para entrenar a tu mascota sin gastar chatarra.", petFood = 2, scrap = 6, xp = 10)
-            )
-        ),
-        EventCore(
-            "pos_antibiotico", EventTheme.POSITIVA, "Caja Médica Sellada", "Enfermería",
-            "Detrás de un armario caído aparece un frasco intacto de antibióticos y gasas estériles.",
-            listOf(
-                ChoiceTemplate("Asegurar medicina", "Listo para frenar infecciones o mordidas.", antibiotic = 1, med = 1, xp = 14)
-            )
-        ),
-        EventCore(
-            "pos_tuberia_limpia", EventTheme.POSITIVA, "Condensador Útil", "Subsuelo",
-            "Una válvula superior gotea agua limpia filtrada directamente en un bidón.",
-            listOf(
-                ChoiceTemplate("Llenar botellas", "Agua fresca sin radiación para el equipo.", water = 4, radSv = -6, xp = 10)
-            )
-        ),
-        EventCore(
-            "pos_placas", EventTheme.POSITIVA, "Placas de Acero", "Taller",
-            "Hallaste planchas de metal listas para soldar en la puerta principal.",
-            listOf(
-                ChoiceTemplate("Reforzar portón", "Sube la defensa de la barricada sin gasto.", barricade = 24, scrap = 8, xp = 12)
-            )
-        ),
-        EventCore(
-            "pos_baliza_amiga", EventTheme.POSITIVA, "Suministros por Ducto", "Radio FM-86",
-            "Un mensaje de otro refugio te indica un paquete olvidado cerca de la escotilla.",
-            listOf(
-                ChoiceTemplate("Recoger el paquete", "Llegan víveres y chatarra de emergencia.", scrap = 14, food = 2, ammo = 4, xp = 14)
-            )
-        ),
-        EventCore(
-            "pos_descanso", EventTheme.POSITIVA, "Guardia Tranquila", "Refugio",
-            "Una noche sin sirenas permitió dormir mejor y curar rasguños menores.",
-            listOf(
-                ChoiceTemplate("Aprovechar descanso", "Recuperas salud y bajas algo de radiación.", hp = 16, radSv = -10, xp = 12, affinity = 5)
-            ),
-            scope = EventScope.GRUPO
-        ),
-        EventCore(
-            "pos_trueque_aliado", EventTheme.POSITIVA, "Buen Reparto", "Comedor",
-            "{MATE} comparte unas raciones extra y ordena las herramientas con todo el equipo.",
-            listOf(
-                ChoiceTemplate("Agradecer el gesto", "Sube la afinidad del grupo y ahorran chatarra.", scrap = 12, hp = 8, affinity = 8, xp = 10)
-            ),
-            scope = EventScope.DOS_PERSONAS
-        ),
-        EventCore(
-            "pos_taller_expres", EventTheme.POSITIVA, "Pólvora Seca", "Mesa de Trabajo",
-            "Reaprovechas casquillos viejos y resortes para armar balas y repuestos.",
-            listOf(
-                ChoiceTemplate("Empaquetar balas", "Ganas munición y chatarra limpia.", ammo = 7, scrap = 10, xp = 12)
-            )
-        ),
 
-        // === NEGATIVAS (12) ===
-        EventCore(
-            "neg_llave_oxidada", EventTheme.NEGATIVA, "Accidente de Mantenimiento", "Tubería",
-            "Al apretar una tubería oxidada se resbaló la llave y te abriste el antebrazo.",
-            listOf(
-                ChoiceTemplate("Aceptar el corte", "Pierdes sangre; necesitarás un Botiquín si empeora.", hp = -14, woundOnPick = MedicalStatus.SANGRADO)
-            )
+    val SOLO_BUENA = BucketBlueprint(
+        bucket = MonopolyBucket.SOLO_BUENA,
+        titlePrefixes = listOf("Golpe de Suerte", "Hallazgo Personal", "Suerte de Guardia", "Caja Escondida", "Turno Afortunado", "Premio del Búnker"),
+        locations = listOf(
+            "Conducto Norte", "Taller Viejo", "Literas Altas",
+            "Armario Sellado", "Rincón del Generador", "Escalera de Servicio"
         ),
-        EventCore(
-            "neg_rafaga_toxica", EventTheme.NEGATIVA, "Ronda Tóxica", "Rejilla",
-            "Haciendo guardia junto a la rejilla te alcanzó una ráfaga de ceniza nuclear.",
-            listOf(
-                ChoiceTemplate("Cerrar la compuerta", "La radiación sube y arde la garganta.", hp = -6, radSv = 18)
-            )
+        situations = listOf(
+            "Mientras limpiabas tu sector encontraste una bolsa envuelta en hule",
+            "Al revisar detrás de un panel flojo descubriste un alijo olvidado de 1986",
+            "En tu ronda personal notaste una caja metálica marcada con tiza blanca",
+            "Durante un descanso te topaste con un paquete oculto bajo el colchón",
+            "Al mover unos tablones sueltos cayó un estuche intacto directo a tus pies"
         ),
-        EventCore(
-            "neg_comida_moho", EventTheme.NEGATIVA, "Latas Echadas a Perder", "Despensa",
-            "La humedad perforó dos latas de conserva y hubo que desecharlas.",
-            listOf(
-                ChoiceTemplate("Descartar raciones", "Se pierden víveres para evitar intoxicación.", food = -2, water = -1)
-            )
+        twists = listOf(
+            "con la etiqueta todavía legible.",
+            "sellado contra el polvo radiactivo.",
+            "que nadie había tocado desde el apagón.",
+            "y hoy te tocó quedarte con la buena noticia."
         ),
-        EventCore(
-            "neg_golpe_escalera", EventTheme.NEGATIVA, "Caída en el Sótano", "Escalera",
-            "Un peldaño suelto cedió mientras bajabas cajas y te torciste la pierna.",
-            listOf(
-                ChoiceTemplate("Inmovilizar el golpe", "Sufres daño físico y riesgo de fractura.", hp = -12, woundOnPick = MedicalStatus.FRACTURA)
-            )
+        outcomes = listOf(
+            MonopolyOutcome("sb1", "Recoger botín", "Solo tú recuperas energía y ganas un botiquín extra.", med = 1, hp = 12, xp = 14),
+            MonopolyOutcome("sb2", "Guardar pastillas", "Tomas un respiro y sumas pastillas de yodo.", iodine = 2, radSv = -12, xp = 12),
+            MonopolyOutcome("sb3", "Asegurar munición", "Encuentras cartuchos secos y chatarra útil.", ammo = 7, scrap = 10, xp = 14),
+            MonopolyOutcome("sb4", "Cobrar hallazgo", "Encuentras alimento de mascota y una ración limpia.", petFood = 2, food = 2, hp = 8, xp = 12),
+            MonopolyOutcome("sb5", "Tomar medicina", "Te curas rasguños y guardas antibióticos.", antibiotic = 1, hp = 18, xp = 15)
         ),
-        EventCore(
-            "neg_fuga_agua", EventTheme.NEGATIVA, "Fuga en el Bidón", "Depósito",
-            "Una grieta en el bidón principal vació parte del agua potable durante la noche.",
-            listOf(
-                ChoiceTemplate("Sellar la fuga", "Se perdió agua valiosa del refugio.", water = -3, scrap = -4)
-            )
-        ),
-        EventCore(
-            "neg_balas_humedas", EventTheme.NEGATIVA, "Munición Dañada", "Armería",
-            "El salitre echó a perder varios cartuchos guardados junto a la pared.",
-            listOf(
-                ChoiceTemplate("Descartar balas malas", "Mejor perderlas ahora que encasquillar el arma.", ammo = -6)
-            )
-        ),
-        EventCore(
-            "neg_porton_flojo", EventTheme.NEGATIVA, "Grieta en el Portón", "Entrada",
-            "Un empujón exterior dejó doblado el travesaño principal de la barricada.",
-            listOf(
-                ChoiceTemplate("Anotar daños", "La defensa del búnker baja hasta que se repare.", barricade = -22, hp = -4)
-            )
-        ),
-        EventCore(
-            "neg_disputa", EventTheme.NEGATIVA, "Discusión por Raciones", "Comedor",
-            "El cansancio encendió una discusión breve con {MATE} por el reparto diario.",
-            listOf(
-                ChoiceTemplate("Cortar la pelea", "La relación con {MATE} se enfría un poco.", affinity = -8, hp = -3)
-            ),
-            scope = EventScope.DOS_PERSONAS
-        ),
-        EventCore(
-            "neg_polvo_nuclear", EventTheme.NEGATIVA, "Filtro Saturado", "Ventilación",
-            "El filtro de aire falló diez minutos y entró polvo gris contaminado.",
-            listOf(
-                ChoiceTemplate("Limpiar la rejilla", "Todos absorben algo de radiación.", radSv = 14, hp = -5)
-            ),
-            scope = EventScope.GRUPO
-        ),
-        EventCore(
-            "neg_mordida_rata", EventTheme.NEGATIVA, "Mordida en el Almacén", "Rincón Oscuro",
-            "Una alimaña mutada saltó desde las cajas al revisar la esquina sin luz.",
-            listOf(
-                ChoiceTemplate("Espantarla de golpe", "Te deja una herida contaminada.", hp = -10, radSv = 8, woundOnPick = MedicalStatus.INFECCION)
-            )
-        ),
-        EventCore(
-            "neg_cortocircuito", EventTheme.NEGATIVA, "Chispazo Eléctrico", "Panel",
-            "Un cable pelado quemó fusibles y te lanzó chispas al brazo.",
-            listOf(
-                ChoiceTemplate("Bajar el interruptor", "Se pierde chatarra reparando el daño.", scrap = -10, hp = -8)
-            )
-        ),
-        EventCore(
-            "neg_robo_menor", EventTheme.NEGATIVA, "Falta una Lata", "Despensa",
-            "El conteo matinal no cuadra: desapareció una lata de comida y algo de chatarra.",
-            listOf(
-                ChoiceTemplate("Aceptar la pérdida", "La desconfianza baja la afinidad.", food = -1, scrap = -6, affinity = -5)
-            ),
-            scope = EventScope.GRUPO
-        ),
-
-        // === DECISIONES RÁPIDAS (12) ===
-        EventCore(
-            "dec_latas_pasillo", EventTheme.DECISION, "Latas en el Pasillo", "Corredor Sur",
-            "Una pila de latas vacías cayó en la entrada interior y retumbó como un disparo.",
-            listOf(
-                ChoiceTemplate("Apagar luces y esperar", "Nadie se acerca. Pasas el susto sin heridas.", xp = 8),
-                ChoiceTemplate(
-                    "Revisar el pasillo armado", "Recoges chatarra suelta entre las cajas.",
-                    scrap = 12, xp = 12, riskFailPct = 40,
-                    failResult = "Pisaste un clavo oculto y retrocediste sangrando.",
-                    failHp = -12, favoredStat = StatKey.VEL
-                )
-            )
-        ),
-        EventCore(
-            "dec_puerta_cerrada", EventTheme.DECISION, "Caja Fuerte Oxidada", "Sótano",
-            "Hallaste una caja fuerte vieja bajo el suelo con la cerradura trabada.",
-            listOf(
-                ChoiceTemplate("Dejarla cerrada", "Ahorras esfuerzo y te mantienes ileso.", xp = 6),
-                ChoiceTemplate(
-                    "Forzarla con palanca", "¡Estaba llena de chatarra y munición!",
-                    scrap = 20, ammo = 6, xp = 16, riskFailPct = 35,
-                    failResult = "Saltó la tapa metálica y te golpeó la mano.",
-                    failHp = -11, favoredStat = StatKey.ATQ
-                )
-            )
-        ),
-        EventCore(
-            "dec_lluvia_exterior", EventTheme.DECISION, "Lluvia en la Rejilla", "Desagüe",
-            "Cae un aguacero fuerte por el canalón. Puede llenar bidones o traer ceniza.",
-            listOf(
-                ChoiceTemplate("No arriesgarse", "El agua del refugio sigue segura.", xp = 6),
-                ChoiceTemplate(
-                    "Recolectar y filtrar", "Llenas cuatro botellas de agua potable.",
-                    water = 4, xp = 14, riskFailPct = 40,
-                    failResult = "El agua traía ceniza radiactiva.",
-                    failHp = -4, failRadSv = 15, favoredStat = StatKey.DEF
-                )
-            )
-        ),
-        EventCore(
-            "dec_mochila_puerta", EventTheme.DECISION, "Mochila en el Umbral", "Portón",
-            "Alguien dejó una mochila militar tirada a tres metros del portón exterior.",
-            listOf(
-                ChoiceTemplate("Ignorarla por hoy", "Evitas emboscadas en el exterior.", xp = 8),
-                ChoiceTemplate(
-                    "Salir rápido a recogerla", "Trae un botiquín, yodo y balas.",
-                    med = 1, iodine = 1, ammo = 5, xp = 18, riskFailPct = 45,
-                    failResult = "Era cebo de un saqueador: recibiste un rozón.",
-                    failHp = -16, failRadSv = 8, favoredRole = RoleId.EXPLORADOR
-                )
-            )
-        ),
-        EventCore(
-            "dec_senyal_radio", EventTheme.DECISION, "Transmisión FM-86", "Radio",
-            "Una voz pide ayuda en el canal 86 diciendo que dejará comida a cambio de balas.",
-            listOf(
-                ChoiceTemplate("Apagar el dial", "Conservas tu munición para la noche.", xp = 6),
-                ChoiceTemplate(
-                    "Aceptar el trueque", "Intercambias munición por comida y yodo.",
-                    ammo = -4, food = 3, iodine = 1, xp = 14, favoredRole = RoleId.RADIO
-                )
-            )
-        ),
-        EventCore(
-            "dec_reparacion_rapida", EventTheme.DECISION, "Viga Inclinada", "Barricada",
-            "Un travesaño de acero cede lentamente junto a la puerta principal.",
-            listOf(
-                ChoiceTemplate("Usar 6 chatarra y soldar", "La barricada queda firme (+30 HP).", scrap = -6, barricade = 30, xp = 14, favoredRole = RoleId.MECANICO),
-                ChoiceTemplate("Trabar con madera gratis", "Aguanta menos pero no gastas chatarra (+10 HP).", barricade = 10, xp = 6)
-            )
-        ),
-        EventCore(
-            "dec_frasco_dudoso", EventTheme.DECISION, "Frascos Sin Etiqueta", "Almacén",
-            "Aparecen dos frascos de medicina de 1984 con las etiquetas borradas.",
-            listOf(
-                ChoiceTemplate("Tirarlos por seguridad", "Cero riesgo para el equipo.", xp = 6),
-                ChoiceTemplate(
-                    "Revisar y probar uno", "Era un frasco de pastillas de yodo intacto.",
-                    iodine = 2, antibiotic = 1, xp = 14, riskFailPct = 35,
-                    failResult = "Estaba caducado y te dio mareos.",
-                    failHp = -10, failRadSv = 6, favoredRole = RoleId.QUIMICO
-                )
-            )
-        ),
-        EventCore(
-            "dec_racion_extra", EventTheme.DECISION, "Ración Extra para {MATE}", "Comedor",
-            "{MATE} terminó el turno agotado y te mira sosteniendo un plato vacío.",
-            listOf(
-                ChoiceTemplate("Compartir 1 comida", "{MATE} te lo agradece y mejora la alianza.", food = -1, affinity = 12, hp = 8, xp = 12),
-                ChoiceTemplate("Seguir el racionamiento", "Guardas comida pero baja la afinidad.", affinity = -5, xp = 6)
-            ),
-            scope = EventScope.DOS_PERSONAS
-        ),
-        EventCore(
-            "dec_bateria_coche", EventTheme.DECISION, "Chatarra de Vehículo", "Garaje",
-            "Puedes desmontar un motor oxidado para sacar metal o buscar piezas raras.",
-            listOf(
-                ChoiceTemplate("Desmontar seguro", "Sacas chatarra limpia sin riesgo.", scrap = 10, xp = 8),
-                ChoiceTemplate(
-                    "Abrir el tanque sellado", "¡Encontraste munición y 18 chatarra!",
-                    scrap = 18, ammo = 6, xp = 16, riskFailPct = 40,
-                    failResult = "Saltó vapor contaminado a tu cara.",
-                    failHp = -8, failRadSv = 14, favoredStat = StatKey.SUE
-                )
-            )
-        ),
-        EventCore(
-            "dec_mascota_vecina", EventTheme.DECISION, "Ruido en el Ducto", "Entrada",
-            "Un animal asustado rasca la puerta dejando caer una bolsa rota.",
-            listOf(
-                ChoiceTemplate("Dejar 1 comida", "Recoges alimento de mascota y chatarra.", food = -1, petFood = 2, scrap = 6, xp = 12),
-                ChoiceTemplate("Ahuyentarlo", "No gastas raciones.", xp = 6)
-            )
-        ),
-        EventCore(
-            "dec_perimetro", EventTheme.DECISION, "Guardia de Contención", "Mirilla",
-            "Ves a un caminante solitario cargando una mochila junto al callejón.",
-            listOf(
-                ChoiceTemplate("No disparar", "Ahorras balas y te quedas cubierto.", xp = 6),
-                ChoiceTemplate(
-                    "Abatirlo desde la mirilla", "Recuperas víveres y chatarra (-2 Mun).",
-                    ammo = -2, scrap = 12, food = 2, xp = 15, riskFailPct = 35,
-                    failResult = "Fallaste el tiro y un rebote rompió la madera.",
-                    failHp = -6, favoredStat = StatKey.PRE
-                )
-            )
-        ),
-        EventCore(
-            "dec_enfermeria", EventTheme.DECISION, "Revisión Médica", "Enfermería",
-            "Notas una irritación rara después de la última exposición nuclear.",
-            listOf(
-                ChoiceTemplate("Tomar 1 yodo (si hay)", "Limpia radiación y protege tu salud.", iodine = -1, radSv = -28, hp = 8, xp = 10, favoredRole = RoleId.MEDICO),
-                ChoiceTemplate("Aguardar al amanecer", "No gastas pastillas hoy.", radSv = 6, xp = 4)
-            )
-        )
+        buttonLabel = "Cobrar recompensa personal"
     )
+
+    val SOLO_MALA = BucketBlueprint(
+        bucket = MonopolyBucket.SOLO_MALA,
+        titlePrefixes = listOf("Mala Pata", "Accidente Personal", "Susto en Solitario", "Fallo de Guardia", "Golpe Inesperado", "Cobro del Búnker"),
+        locations = listOf(
+            "Tubería Oxidada", "Sótano Oscuro", "Rejilla Lateral",
+            "Pasillo Húmedo", "Puerta Trasera", "Caja Eléctrica"
+        ),
+        situations = listOf(
+            "En tu turno personal se rompió una pieza justo delante de ti",
+            "Al caminar sin linterna pisaste metal flojo y perdiste el equilibrio",
+            "Mientras vigilabas solo la escotilla te alcanzó una ráfaga de ceniza",
+            "Intentando ajustar una válvula vieja recibiste un golpe seco en el brazo",
+            "Al revisar un rincón cerrado saltó una alimaña asustada desde las cajas"
+        ),
+        twists = listOf(
+            "El resto del equipo ni se entera, pero a ti te pasa factura.",
+            "Te llevas todo el impacto en solitario.",
+            "Por suerte no despertó a nadie más en el refugio.",
+            "Tendrás que cuidarte antes de la próxima salida."
+        ),
+        outcomes = listOf(
+            MonopolyOutcome("sm1", "Aguantar el corte", "Solo tú sufres un corte y pierdes salud.", hp = -14, wound = MedicalStatus.SANGRADO, xp = 6),
+            MonopolyOutcome("sm2", "Limpiar la ceniza", "Solo tú absorbes radiación en la guardia.", hp = -6, radSv = 18, xp = 6),
+            MonopolyOutcome("sm3", "Vendar el golpe", "Solo tú recibes un golpe fuerte en la pierna.", hp = -12, wound = MedicalStatus.FRACTURA, xp = 6),
+            MonopolyOutcome("sm4", "Revisar mordida", "Solo tú quedas expuesto a infección leve.", hp = -10, radSv = 8, wound = MedicalStatus.INFECCION, xp = 6),
+            MonopolyOutcome("sm5", "Recuperar el aliento", "Solo tú quedas mareado por un instante.", hp = -11, radSv = 10, wound = MedicalStatus.TRAUMA, xp = 6)
+        ),
+        buttonLabel = "Asumir el golpe"
+    )
+
+    val GRUPO_BUENA = BucketBlueprint(
+        bucket = MonopolyBucket.GRUPO_BUENA,
+        titlePrefixes = listOf("Buena para Todos", "Regalo del Canal 86", "Día de Abundancia", "Alianza Sólida", "Envío Comunitario", "Suerte Colectiva"),
+        locations = listOf(
+            "Despensa Central", "Portón Principal", "Mesa Común",
+            "Canal FM-86", "Cisterna Interna", "Patio del Búnker"
+        ),
+        situations = listOf(
+            "Entre todos descubrieron una reserva intacta que habían pasado por alto",
+            "Un dron viejo cayó cerca de la escotilla con una caja para todo el refugio",
+            "El turno conjunto rindió mejor de lo previsto y ahorraron materiales",
+            "Una señal amiga en la radio indicó un alijo compartido junto al acceso",
+            "El buen ambiente del grupo convirtió una tarde difícil en una victoria"
+        ),
+        twists = listOf(
+            "Todo el equipo recibe el beneficio por igual.",
+            "La moral sube y nadie se queda atrás.",
+            "El reparto mejora el ánimo de todo el refugio.",
+            "Gran jugada colectiva en plena cuarentena."
+        ),
+        outcomes = listOf(
+            MonopolyOutcome("gb1", "Repartir víveres", "Todos recuperan salud y suman comida y agua.", food = 3, water = 3, hp = 10, affinity = 6, xp = 12),
+            MonopolyOutcome("gb2", "Reforzar el portón", "Todo el grupo asegura acero para la barricada.", barricade = 28, scrap = 14, hp = 6, affinity = 5, xp = 12),
+            MonopolyOutcome("gb3", "Distribuir medicina", "Todos bajan radiación y guardan yodo.", iodine = 2, radSv = -12, hp = 8, affinity = 6, xp = 14),
+            MonopolyOutcome("gb4", "Compartir equipo", "Munición, chatarra y un botiquín para la reserva común.", ammo = 10, scrap = 12, med = 1, affinity = 6, xp = 14),
+            MonopolyOutcome("gb5", "Descanso grupal", "Noche serena: todos curan rasguños y ganan afinidad.", hp = 18, radSv = -8, petFood = 1, affinity = 10, xp = 12)
+        ),
+        buttonLabel = "Compartir con el grupo"
+    )
+
+    val GRUPO_MALA = BucketBlueprint(
+        bucket = MonopolyBucket.GRUPO_MALA,
+        titlePrefixes = listOf("Revés del Refugio", "Crisis Colectiva", "Tensión Grupal", "Fallo en Cadena", "Mala Racha", "Alerta en el Búnker"),
+        locations = listOf(
+            "Filtro de Aire", "Depósito de Agua", "Entrada Blindada",
+            "Comedor Común", "Almacén Central", "Ventilación Alta"
+        ),
+        situations = listOf(
+            "Una avería rápida puso en aprietos a todos los sobrevivientes al mismo tiempo",
+            "Una ráfaga de polvo gris se coló por las rejillas antes de sellarlas",
+            "Un descuido en el conteo dejó pérdidas en la reserva del equipo",
+            "El cansancio acumulado desencadenó un contratiempo que golpea al grupo",
+            "Un temblor lejano aflojó estantes y sacudió todo el sótano"
+        ),
+        twists = listOf(
+            "El efecto golpea a todo el equipo vivo.",
+            "Toca apretarse el cinturón entre todos.",
+            "Nadie se libra del susto esta vez.",
+            "Habrá que recuperarlo en la próxima expedición."
+        ),
+        outcomes = listOf(
+            MonopolyOutcome("gm1", "Sellar las rejillas", "Todos absorben algo de radiación y daño leve.", hp = -5, radSv = 14, affinity = -3, xp = 6),
+            MonopolyOutcome("gm2", "Descartar latas malas", "Se pierden víveres comunes y baja la afinidad.", food = -2, water = -2, affinity = -5, xp = 6),
+            MonopolyOutcome("gm3", "Revisar el portón", "La barricada pierde resistencia y todos sienten el golpe.", barricade = -22, hp = -6, affinity = -2, xp = 6),
+            MonopolyOutcome("gm4", "Limpiar munición", "Se pierde munición y chatarra de la reserva común.", ammo = -6, scrap = -10, affinity = -3, xp = 6),
+            MonopolyOutcome("gm5", "Bajar la tensión", "El agotamiento afecta a todos y enfría al grupo.", hp = -8, radSv = 6, affinity = -8, xp = 6)
+        ),
+        buttonLabel = "Resistir juntos"
+    )
+
+    val BLUEPRINTS: List<BucketBlueprint> = listOf(SOLO_BUENA, SOLO_MALA, GRUPO_BUENA, GRUPO_MALA)
+
+    fun totalPossibleCombinations(): Int = BLUEPRINTS.sumOf { bp ->
+        bp.locations.size * bp.situations.size * bp.twists.size * bp.outcomes.size
+    }
+
+    fun generateCore(bucket: MonopolyBucket, recentKeys: Set<String>, random: Random): EventCore {
+        val bp = BLUEPRINTS.first { it.bucket == bucket }
+        // Try up to 40 random draws to avoid repeating any recent key
+        repeat(40) {
+            val l = random.nextInt(bp.locations.size)
+            val s = random.nextInt(bp.situations.size)
+            val t = random.nextInt(bp.twists.size)
+            val o = random.nextInt(bp.outcomes.size)
+            val key = "${bucket.name.lowercase()}_${l}_${s}_${t}_${o}"
+            if (key !in recentKeys) {
+                return buildFromIndices(bp, l, s, t, o, key)
+            }
+        }
+        val l = random.nextInt(bp.locations.size)
+        val s = random.nextInt(bp.situations.size)
+        val t = random.nextInt(bp.twists.size)
+        val o = random.nextInt(bp.outcomes.size)
+        return buildFromIndices(bp, l, s, t, o, "${bucket.name.lowercase()}_${l}_${s}_${t}_${o}")
+    }
+
+    private fun buildFromIndices(
+        bp: BucketBlueprint,
+        l: Int,
+        s: Int,
+        t: Int,
+        o: Int,
+        key: String
+    ): EventCore {
+        val titlePrefix = bp.titlePrefixes[(l + s + t) % bp.titlePrefixes.size]
+        val location = bp.locations[l]
+        val situation = bp.situations[s]
+        val twist = bp.twists[t]
+        val outcome = bp.outcomes[o]
+        return EventCore(
+            key = key,
+            bucket = bp.bucket,
+            theme = bp.bucket.theme,
+            title = "$titlePrefix · $location",
+            speaker = location,
+            body = "$situation $twist",
+            buttonLabel = bp.buttonLabel,
+            outcome = outcome,
+            scope = bp.bucket.scope
+        )
+    }
+
+    /** Backwards-compatible sample list (first 40 deterministic combinations across all 4 buckets). */
+    val ALL: List<EventCore> by lazy {
+        BLUEPRINTS.flatMap { bp ->
+            (0 until 10).map { i ->
+                val l = i % bp.locations.size
+                val s = (i / 2) % bp.situations.size
+                val t = i % bp.twists.size
+                val o = i % bp.outcomes.size
+                buildFromIndices(bp, l, s, t, o, "${bp.bucket.name.lowercase()}_${l}_${s}_${t}_${o}")
+            }
+        }
+    }
 }

@@ -500,7 +500,7 @@ object ConsoleTurnEngine {
         if (kind == RequestKind.EXPEDICION_GRUPAL && from.isHuman && run.phase == GamePhase.DIA && run.mainActionTaken) {
             return log(run, ConsoleTag.SISTEMA, from.name, "Ya completaste tu acción principal en este turno.")
         }
-        val safeTier = difficultyTier.coerceIn(1, 5)
+        val safeTier = difficultyTier.coerceIn(1, 3)
         val candidates = if (targetId != null) {
             listOf(targetId).filter { cid -> cid != fromId && run.survivors.any { it.id == cid && it.lifeStatus == LifeStatus.VIVO } }
         } else {
@@ -697,15 +697,30 @@ object ConsoleTurnEngine {
                     if (remaining.isEmpty()) {
                         val zone = GameCatalog.zoneById(req.zoneId ?: "residencial")
                         val nextReqs = cur.pendingRequests.map { if (it.id == req.id) it.copy(resolved = true, acceptedIds = accepted) else it }
-                        return resolveExpedition(
-                            cur.copy(pendingRequests = nextReqs),
-                            zone = zone,
-                            participantIds = (listOf(req.fromId) + accepted).distinct(),
-                            soloMode = false,
-                            difficultyTier = req.difficultyTier,
-                            bypassActionLock = true,
-                            random = random
-                        )
+                        val teamIds = (listOf(req.fromId) + accepted).distinct()
+                        val hasHumanInTeam = cur.survivors.any { it.id in teamIds && it.isHuman && it.lifeStatus == LifeStatus.VIVO }
+                        return if (hasHumanInTeam) {
+                            TurnResult(
+                                startExpeditionCombat(
+                                    cur.copy(pendingRequests = nextReqs),
+                                    zone = zone,
+                                    participantIds = teamIds,
+                                    soloMode = false,
+                                    difficultyTier = req.difficultyTier.coerceIn(1, 3),
+                                    bypassActionLock = true
+                                )
+                            )
+                        } else {
+                            resolveExpedition(
+                                cur.copy(pendingRequests = nextReqs),
+                                zone = zone,
+                                participantIds = teamIds,
+                                soloMode = false,
+                                difficultyTier = req.difficultyTier.coerceIn(1, 3),
+                                bypassActionLock = true,
+                                random = random
+                            )
+                        }
                     } else {
                         val nextTarget = remaining.first()
                         val nextReqs = cur.pendingRequests.map {
@@ -766,12 +781,31 @@ object ConsoleTurnEngine {
                 return when (req.kind) {
                     RequestKind.EXPEDICION_GRUPAL -> {
                         val zone = GameCatalog.zoneById(req.zoneId ?: "residencial")
-                        if (req.acceptedIds.isNotEmpty()) {
-                            cur = log(cur, ConsoleTag.SISTEMA, req.fromName, "Sale en grupo (${req.acceptedIds.size + 1}) hacia ${zone.name} Nv.${req.difficultyTier}.")
-                            resolveExpedition(cur, zone, (listOf(req.fromId) + req.acceptedIds).distinct(), soloMode = false, difficultyTier = req.difficultyTier, bypassActionLock = true, random = random)
+                        val teamIds = if (req.acceptedIds.isNotEmpty()) {
+                            (listOf(req.fromId) + req.acceptedIds).distinct()
                         } else {
-                            cur = log(cur, ConsoleTag.RECHAZADA, req.fromName, "Nadie quiso acompañarlo$hostileReason ($affDrop Afinidad). ¡Sale SOLO hacia ${zone.name} Nv.${req.difficultyTier}!")
-                            resolveExpedition(cur, zone, listOf(req.fromId), soloMode = true, difficultyTier = req.difficultyTier, bypassActionLock = true, random = random)
+                            listOf(req.fromId)
+                        }
+                        val solo = req.acceptedIds.isEmpty()
+                        val hasHumanInTeam = cur.survivors.any { it.id in teamIds && it.isHuman && it.lifeStatus == LifeStatus.VIVO }
+                        if (!solo) {
+                            cur = log(cur, ConsoleTag.SISTEMA, req.fromName, "Sale en grupo (${teamIds.size}) hacia ${zone.name} Nv.${req.difficultyTier.coerceIn(1, 3)}.")
+                        } else {
+                            cur = log(cur, ConsoleTag.RECHAZADA, req.fromName, "Nadie quiso acompañarlo$hostileReason ($affDrop Afinidad). ¡Sale SOLO hacia ${zone.name} Nv.${req.difficultyTier.coerceIn(1, 3)}!")
+                        }
+                        if (hasHumanInTeam) {
+                            TurnResult(
+                                startExpeditionCombat(
+                                    cur,
+                                    zone,
+                                    teamIds,
+                                    soloMode = solo,
+                                    difficultyTier = req.difficultyTier.coerceIn(1, 3),
+                                    bypassActionLock = true
+                                )
+                            )
+                        } else {
+                            resolveExpedition(cur, zone, teamIds, soloMode = solo, difficultyTier = req.difficultyTier.coerceIn(1, 3), bypassActionLock = true, random = random)
                         }
                     }
                     RequestKind.RESCATE_SECUESTRO -> {
@@ -1105,19 +1139,31 @@ object ConsoleTurnEngine {
         difficultyTier: Int = 1,
         bypassActionLock: Boolean = false
     ): RunSnapshot {
-        val tier = difficultyTier.coerceIn(1, 5)
+        val tier = difficultyTier.coerceIn(1, 3)
         val team = run.survivors.filter { it.id in participantIds && it.lifeStatus == LifeStatus.VIVO }
         if (team.isEmpty()) return run
         val leader = team.first()
         if (!bypassActionLock && run.phase == GamePhase.DIA && leader.isHuman && run.mainActionTaken) {
             return log(run, ConsoleTag.SISTEMA, leader.name, "Ya completaste tu acción principal en este turno.")
         }
-        // Proportional enemies based on team size (1..4)
-        val scaleByTeam = 0.55f + 0.45f * team.size
-        val total = ((4 + zone.danger * 3 + tier * 3 + run.nightNumber / 4) * scaleByTeam).roundToInt().coerceAtLeast(3)
-        val runners = (total * 0.30f).roundToInt().coerceAtLeast(1)
-        val specialists = (total * 0.20f).roundToInt().coerceAtLeast(0)
+        val specialistLabel = when (zone.id) {
+            "base_militar" -> "Militares"
+            "armeria" -> "Saqueadores"
+            "hospital", "farmacia" -> "Ácidos"
+            else -> "Irradiados"
+        }
+        // Calibrated for 3 difficulty tiers: Nv.1 Fácil, Nv.2 Difícil, Nv.3 Extremo
+        val scaleByTeam = 0.65f + 0.35f * team.size
+        val baseEnemies = when (tier) {
+            1 -> 5 + zone.danger * 2
+            2 -> 8 + zone.danger * 3
+            else -> 12 + zone.danger * 4
+        }
+        val total = ((baseEnemies + run.nightNumber / 5) * scaleByTeam).roundToInt().coerceAtLeast(4)
+        val runners = (total * 0.28f).roundToInt().coerceAtLeast(1)
+        val specialists = (total * 0.22f).roundToInt().coerceAtLeast(if (tier >= 2) 1 else 0)
         val shamblers = (total - runners - specialists).coerceAtLeast(1)
+        val firstHumanIdx = team.indexOfFirst { it.isHuman }.coerceAtLeast(0)
         val ec = ExpeditionCombatState(
             active = true,
             zoneId = zone.id,
@@ -1130,23 +1176,97 @@ object ConsoleTurnEngine {
             runnersRemaining = runners,
             shamblersRemaining = shamblers,
             specialistsRemaining = specialists,
+            specialistLabel = specialistLabel,
             distanceMeters = 240,
+            runnersDistance = 240,
+            specialistsDistance = 240,
+            shamblersDistance = 240,
             roundNumber = 1,
-            turnInTeamIndex = 0
+            turnInTeamIndex = firstHumanIdx
         )
         val next = run.copy(expeditionCombat = ec)
-        val who = if (soloMode) "${leader.name} decidió explorar sol${if (leader.gender == SurvivorGender.MUJER) "a" else "o"}" else "Expedición grupal (${team.joinToString(", ") { it.name }})"
-        val l1 = log(next, ConsoleTag.HISTORIA, zone.name.uppercase(), "$who → ${zone.name} (Nv.$tier).")
+        val who = if (soloMode) "${leader.name} explora en solitario" else "Expedición grupal (${team.joinToString(", ") { it.name }})"
+        val tierLabel = when (tier) {
+            1 -> "Nv.1 Fácil"
+            2 -> "Nv.2 Difícil"
+            else -> "Nv.3 Extremo"
+        }
+        val l1 = log(next, ConsoleTag.HISTORIA, zone.name.uppercase(), "$who → ${zone.name} ($tierLabel).")
         return log(
             l1,
             ConsoleTag.COMBATE,
             "EXPEDICIÓN",
-            "Enemigos detectados (grupo de ${team.size}): $total hostiles ($shamblers Caminantes, $runners Corredores, $specialists Irradiados) a 240m."
+            "Enemigos a 240m: $total hostiles ($runners Corredores, $shamblers Caminantes, $specialists $specialistLabel). ¡No hay botín hasta eliminarlos a todos o puedes RETIRARTE!"
         )
     }
 
     /**
-     * Ejecuta una ronda táctica de expedición usando Arma Principal (DISPARAR) o Secundaria cuerpo a cuerpo (CUERPO).
+     * Retirada táctica de una expedición: el grupo regresa vivo sin botín.
+     */
+    fun retreatFromExpedition(run: RunSnapshot, actorId: String): RunSnapshot {
+        val ec = run.expeditionCombat
+        if (!ec.active) return run
+        val actorName = run.survivors.firstOrNull { it.id == actorId }?.name ?: "El equipo"
+        val cur = run.copy(
+            expeditionCombat = ExpeditionCombatState(),
+            mainActionTaken = true,
+            dayStage = if (run.phase == GamePhase.DIA) DayStage.CIERRE else run.dayStage,
+            survivors = run.survivors.map { s ->
+                if (s.id in ec.participantIds) s.copy(isGuarding = false, turnActionDone = true) else s
+            },
+            turnSummaryLines = run.turnSummaryLines + "Retirada de ${ec.zoneName} Nv.${ec.difficultyTier}: 0 botín (a salvo)"
+        )
+        return log(
+            cur,
+            ConsoleTag.SISTEMA,
+            actorName,
+            "Se retiró de ${ec.zoneName} (Nv.${ec.difficultyTier}) dejando atrás ${ec.enemiesRemaining} hostiles. Regresan a salvo con 0 botín."
+        )
+    }
+
+    private fun distributeKillsExpedition(
+        ec: ExpeditionCombatState,
+        desiredKills: Int
+    ): Triple<Int, Int, Int> {
+        var r = ec.runnersRemaining
+        var sh = ec.shamblersRemaining
+        var sp = ec.specialistsRemaining
+        var left = desiredKills.coerceAtMost(r + sh + sp)
+        if (left <= 0) return Triple(0, 0, 0)
+        var kr = 0
+        var ksh = 0
+        var ksp = 0
+        while (left > 0) {
+            // Prioritize the closest living enemy front
+            val closest = listOfNotNull(
+                if (r > 0) "R" to ec.runnersDistance else null,
+                if (sp > 0) "SP" to ec.specialistsDistance else null,
+                if (sh > 0) "SH" to ec.shamblersDistance else null
+            ).minByOrNull { it.second }?.first ?: break
+            when (closest) {
+                "R" -> { r--; kr++; left-- }
+                "SP" -> { sp--; ksp++; left-- }
+                else -> { sh--; ksh++; left-- }
+            }
+        }
+        return Triple(kr, ksh, ksp)
+    }
+
+    private fun formatExpDistances(ec: ExpeditionCombatState): String {
+        val parts = buildList {
+            if (ec.runnersRemaining > 0) add("Corredores ${if (ec.runnersDistance > 0) "${ec.runnersDistance}m" else "CONTACTO"}")
+            if (ec.specialistsRemaining > 0) add("${ec.specialistLabel} ${if (ec.specialistsDistance > 0) "${ec.specialistsDistance}m" else "CONTACTO"}")
+            if (ec.shamblersRemaining > 0) add("Caminantes ${if (ec.shamblersDistance > 0) "${ec.shamblersDistance}m" else "CONTACTO"}")
+        }
+        return parts.joinToString(" · ").ifBlank { "Despejado" }
+    }
+
+    /**
+     * Ejecuta una acción táctica de expedición con física real de distancias:
+     * - Curarse (Botiquín, Antibiótico, Yodo) es GRATIS y no consume el turno ni hace avanzar enemigos.
+     * - Cuerpo a cuerpo (CUERPO) requiere enemigos a <= 25m.
+     * - Los enemigos solo muerden/golpean al llegar a 0m (CONTACTO).
+     * - No se entrega botín hasta eliminar a TODOS los enemigos (enemiesRemaining == 0).
      */
     fun takeExpeditionAction(
         run: RunSnapshot,
@@ -1159,52 +1279,79 @@ object ConsoleTurnEngine {
     ): TurnResult {
         val ec = run.expeditionCombat
         if (!ec.active) return TurnResult(run)
-        val team = run.survivors.filter { it.id in ec.participantIds && it.lifeStatus == LifeStatus.VIVO }
-        val actor = team.firstOrNull { it.id == actorId } ?: return TurnResult(run)
-        var cur = run
+        val livingTeam = run.survivors.filter { it.id in ec.participantIds && it.lifeStatus == LifeStatus.VIVO }
+        val actor = livingTeam.firstOrNull { it.id == actorId } ?: return TurnResult(run)
 
-        // Single action helper for expedition combat
+        // FREE HEALING: Botiquín, Antibiótico, Yodo do NOT consume turn or advance enemies!
+        if (action == NightAction.CURAR || action == NightAction.ANTIBIOTICO || action == NightAction.PASTILLAS_YODO) {
+            val itemType = when (action) {
+                NightAction.CURAR -> ResourceItemType.BOTIQUIN
+                NightAction.ANTIBIOTICO -> ResourceItemType.ANTIBIOTICO
+                else -> ResourceItemType.PASTILLAS_YODO
+            }
+            val healed = useConsumable(run, actor.id, itemType)
+            return TurnResult(
+                log(healed, ConsoleTag.ACCION, actor.name, "Usó ${itemType.label} (acción gratis: ahora puedes atacar en este turno).", tone = "GAIN"),
+                LootOutcome(xpGain = 2)
+            )
+        }
+
+        // MELEE RANGE CHECK: cannot hit enemies at > 25m!
+        if (action == NightAction.CUERPO && ec.closestEnemyDistance() > 25) {
+            val dist = ec.closestEnemyDistance()
+            return TurnResult(
+                log(run, ConsoleTag.SISTEMA, actor.name, "Siguen a ${dist}m: demasiado lejos para cuerpo a cuerpo. Usa DISPARAR o CUBRIR.")
+            )
+        }
+
+        var cur = run
         fun applyExpAction(state: RunSnapshot, s: SurvivorState, act: NightAction): Pair<RunSnapshot, Int> {
             var st = state
-            var curEc = st.expeditionCombat
+            val curEc = st.expeditionCombat
             val crit = random.nextInt(100) < s.critChance.coerceAtLeast(8)
             val mult = if (crit) 1.65f else 1.0f
             val petStrike = if (s.petSpecies == PetSpecies.PERRO_K9 || s.petSpecies == PetSpecies.HURON) 1 + s.petBonusAtq / 6 else 0
 
-            val fakeNc = NightCombatState(
-                runnersRemaining = curEc.runnersRemaining,
-                shamblersRemaining = curEc.shamblersRemaining,
-                specialistsRemaining = curEc.specialistsRemaining
-            )
             return when (act) {
                 NightAction.DISPARAR -> {
                     if (st.ammo < 3) {
-                        applyExpAction(st, s, NightAction.CUERPO)
+                        if (curEc.closestEnemyDistance() <= 25) {
+                            applyExpAction(st, s, NightAction.CUERPO)
+                        } else {
+                            st = st.copy(survivors = st.survivors.map { if (it.id == s.id) it.copy(isGuarding = true) else it })
+                            log(st, ConsoleTag.SISTEMA, s.name, "Sin munición y enemigos a ${curEc.closestEnemyDistance()}m: se cubre mientras se acercan.") to 0
+                        }
                     } else {
                         val desired = (s.attack / 10f * mult).roundToInt().coerceAtLeast(2) + petStrike
-                        val (kr, ksh, ksp) = distributeKills(fakeNc, desired, prioritizeFast = true)
+                        val (kr, ksh, ksp) = distributeKillsExpedition(curEc, desired)
                         val kills = kr + ksh + ksp
+                        val nr = (curEc.runnersRemaining - kr).coerceAtLeast(0)
+                        val nsh = (curEc.shamblersRemaining - ksh).coerceAtLeast(0)
+                        val nsp = (curEc.specialistsRemaining - ksp).coerceAtLeast(0)
                         st = st.copy(
                             ammo = (st.ammo - 3).coerceAtLeast(0),
                             expeditionCombat = curEc.copy(
-                                runnersRemaining = (curEc.runnersRemaining - kr).coerceAtLeast(0),
-                                shamblersRemaining = (curEc.shamblersRemaining - ksh).coerceAtLeast(0),
-                                specialistsRemaining = (curEc.specialistsRemaining - ksp).coerceAtLeast(0),
-                                enemiesRemaining = (curEc.enemiesRemaining - kills).coerceAtLeast(0),
+                                runnersRemaining = nr,
+                                shamblersRemaining = nsh,
+                                specialistsRemaining = nsp,
+                                enemiesRemaining = nr + nsh + nsp,
                                 killsThisExp = curEc.killsThisExp + kills,
                                 ammoSpent = curEc.ammoSpent + 3
                             )
                         )
-                        st = log(st, ConsoleTag.COMBATE, s.name, "Disparó con ${s.weaponName}${if (crit) " ¡CRÍTICO!" else ""} → -3 MUN · ¡$kills abatidos! (${formatKillsBreakdown(kr, ksh, ksp)})", tone = "GAIN")
+                        st = log(st, ConsoleTag.COMBATE, s.name, "Disparó con ${s.weaponName}${if (crit) " ¡CRÍTICO!" else ""} → -3 MUN · ¡$kills abatidos! (${formatKillsBreakdown(kr, ksh, ksp, curEc.specialistLabel)})", tone = "GAIN")
                         st to (kills * 3)
                     }
                 }
                 NightAction.CUERPO -> {
                     val meleePower = (s.secondaryWeaponDamage + s.attack / 4).coerceAtLeast(18)
                     val desired = (meleePower / 11f * mult).roundToInt().coerceAtLeast(1) + petStrike
-                    val (kr, ksh, ksp) = distributeKills(fakeNc, desired, prioritizeFast = false)
+                    val (kr, ksh, ksp) = distributeKillsExpedition(curEc, desired)
                     val kills = kr + ksh + ksp
-                    val bitten = curEc.distanceMeters <= 90 && random.nextInt(100) < 28
+                    val nr = (curEc.runnersRemaining - kr).coerceAtLeast(0)
+                    val nsh = (curEc.shamblersRemaining - ksh).coerceAtLeast(0)
+                    val nsp = (curEc.specialistsRemaining - ksp).coerceAtLeast(0)
+                    val bitten = curEc.closestEnemyDistance() == 0 && (nr + nsh + nsp) > 0 && random.nextInt(100) < 28
                     var updS = s
                     if (bitten) {
                         val dmg = (10 + ec.difficultyTier * 3 - s.defense / 2).coerceAtLeast(4)
@@ -1218,10 +1365,10 @@ object ConsoleTurnEngine {
                     st = st.copy(
                         survivors = st.survivors.map { if (it.id == s.id) updS else it },
                         expeditionCombat = curEc.copy(
-                            runnersRemaining = (curEc.runnersRemaining - kr).coerceAtLeast(0),
-                            shamblersRemaining = (curEc.shamblersRemaining - ksh).coerceAtLeast(0),
-                            specialistsRemaining = (curEc.specialistsRemaining - ksp).coerceAtLeast(0),
-                            enemiesRemaining = (curEc.enemiesRemaining - kills).coerceAtLeast(0),
+                            runnersRemaining = nr,
+                            shamblersRemaining = nsh,
+                            specialistsRemaining = nsp,
+                            enemiesRemaining = nr + nsh + nsp,
                             killsThisExp = curEc.killsThisExp + kills,
                             radiationGained = curEc.radiationGained + if (bitten) 5 else 0
                         )
@@ -1230,8 +1377,11 @@ object ConsoleTurnEngine {
                 }
                 NightAction.HABILIDAD -> {
                     val desired = (s.attack / 6f * mult).roundToInt().coerceAtLeast(3) + petStrike
-                    val (kr, ksh, ksp) = distributeKills(fakeNc, desired, prioritizeFast = true)
+                    val (kr, ksh, ksp) = distributeKillsExpedition(curEc, desired)
                     val kills = kr + ksh + ksp
+                    val nr = (curEc.runnersRemaining - kr).coerceAtLeast(0)
+                    val nsh = (curEc.shamblersRemaining - ksh).coerceAtLeast(0)
+                    val nsp = (curEc.specialistsRemaining - ksp).coerceAtLeast(0)
                     val heal = if (s.roleId == RoleId.MEDICO || s.roleId == RoleId.QUIMICO || s.roleId == RoleId.COCINERO) 24 else 0
                     st = st.copy(
                         survivors = st.survivors.map { mem ->
@@ -1240,162 +1390,132 @@ object ConsoleTurnEngine {
                             } else mem
                         },
                         expeditionCombat = curEc.copy(
-                            runnersRemaining = (curEc.runnersRemaining - kr).coerceAtLeast(0),
-                            shamblersRemaining = (curEc.shamblersRemaining - ksh).coerceAtLeast(0),
-                            specialistsRemaining = (curEc.specialistsRemaining - ksp).coerceAtLeast(0),
-                            enemiesRemaining = (curEc.enemiesRemaining - kills).coerceAtLeast(0),
+                            runnersRemaining = nr,
+                            shamblersRemaining = nsh,
+                            specialistsRemaining = nsp,
+                            enemiesRemaining = nr + nsh + nsp,
                             killsThisExp = curEc.killsThisExp + kills
                         )
                     )
                     st = log(st, ConsoleTag.ACCION, s.name, "Usó ${s.roleId.activeSkillName} → ¡$kills abatidos!${if (heal > 0) " (+$heal HP equipo)" else ""}", tone = "GAIN")
                     st to (kills * 3 + 6)
                 }
-                NightAction.CURAR -> {
-                    useConsumable(st, s.id, ResourceItemType.BOTIQUIN) to 4
-                }
-                NightAction.ANTIBIOTICO -> {
-                    useConsumable(st, s.id, ResourceItemType.ANTIBIOTICO) to 4
-                }
-                NightAction.PASTILLAS_YODO -> {
-                    useConsumable(st, s.id, ResourceItemType.PASTILLAS_YODO) to 4
-                }
                 else -> {
                     st = st.copy(survivors = st.survivors.map { if (it.id == s.id) it.copy(isGuarding = true) else it })
-                    log(st, ConsoleTag.ACCION, s.name, "Se cubrió tras un vehículo (-50% daño).") to 0
+                    log(st, ConsoleTag.ACCION, s.name, "Se cubrió tras cobertura (-50% daño).") to 0
                 }
             }
         }
 
         val (afterActor, xpActor) = applyExpAction(cur, actor, action)
         cur = afterActor
-        var xpAcc = xpActor
+        val xpAcc = xpActor
 
-        // Participating AIs also take a turn in the expedition!
-        if (cur.expeditionCombat.enemiesRemaining > 0) {
-            team.filter { !it.isHuman && it.id != actor.id }.forEach { ai ->
-                if (cur.expeditionCombat.enemiesRemaining <= 0) return@forEach
+        // Check victory right after actor's action
+        if (cur.expeditionCombat.enemiesRemaining <= 0) {
+            return finishExpeditionVictory(cur, ec, livingTeam, xpAcc, random, profileLuck, allowPetOfferNight)
+        }
+
+        // Advance sequentially through remaining living team members in this round
+        val actorIdxInTeam = livingTeam.indexOfFirst { it.id == actor.id }.coerceAtLeast(0)
+        var nextIdx = actorIdxInTeam + 1
+        while (nextIdx < livingTeam.size) {
+            val nextMember = livingTeam[nextIdx]
+            val refreshedMember = cur.survivors.firstOrNull { it.id == nextMember.id }
+            if (refreshedMember == null || refreshedMember.lifeStatus != LifeStatus.VIVO) {
+                nextIdx += 1
+                continue
+            }
+            if (refreshedMember.isHuman) {
+                cur = cur.copy(expeditionCombat = cur.expeditionCombat.copy(turnInTeamIndex = nextIdx))
+                cur = log(cur, ConsoleTag.TURNO, refreshedMember.name, "▶ Turno en expedición de ${refreshedMember.name.uppercase()}.")
+                return TurnResult(cur, LootOutcome(xpGain = xpAcc))
+            } else {
                 val aiAct = when {
-                    ai.medicalStatus.needsAntibiotico() && cur.antibiotics > 0 -> NightAction.ANTIBIOTICO
-                    ai.hp < ai.maxHp * 0.45f && cur.medkits > 0 -> NightAction.CURAR
-                    cur.ammo >= 3 && !ai.isMelee -> NightAction.DISPARAR
-                    else -> NightAction.CUERPO
+                    refreshedMember.medicalStatus.needsAntibiotico() && cur.antibiotics > 0 -> NightAction.ANTIBIOTICO
+                    refreshedMember.hp < refreshedMember.maxHp * 0.45f && cur.medkits > 0 -> NightAction.CURAR
+                    cur.ammo >= 3 && !refreshedMember.isMelee -> NightAction.DISPARAR
+                    cur.expeditionCombat.closestEnemyDistance() <= 25 -> NightAction.CUERPO
+                    else -> NightAction.CUBRIR
                 }
-                cur = applyExpAction(cur, ai, aiAct).first
+                if (aiAct == NightAction.ANTIBIOTICO) {
+                    cur = useConsumable(cur, refreshedMember.id, ResourceItemType.ANTIBIOTICO)
+                } else if (aiAct == NightAction.CURAR) {
+                    cur = useConsumable(cur, refreshedMember.id, ResourceItemType.BOTIQUIN)
+                }
+                val followAct = if (aiAct == NightAction.CURAR || aiAct == NightAction.ANTIBIOTICO) {
+                    if (cur.ammo >= 3 && !refreshedMember.isMelee) NightAction.DISPARAR
+                    else if (cur.expeditionCombat.closestEnemyDistance() <= 25) NightAction.CUERPO
+                    else NightAction.CUBRIR
+                } else aiAct
+                cur = applyExpAction(cur, refreshedMember, followAct).first
+                if (cur.expeditionCombat.enemiesRemaining <= 0) {
+                    return finishExpeditionVictory(cur, ec, livingTeam, xpAcc, random, profileLuck, allowPetOfferNight)
+                }
+                nextIdx += 1
             }
         }
 
-        // If cleared, award thematic loot + color-coded summary!
-        if (cur.expeditionCombat.enemiesRemaining <= 0) {
-            val zone = GameCatalog.zoneById(ec.zoneId)
-            val tier = ec.difficultyTier
-            val finalEc = cur.expeditionCombat
-            val leader = team.first()
-            val tierLootMult = 0.65f * 1.49f.pow((tier - 1).toFloat())
-            val modeMult = if (ec.soloMode) 1.30f else 1.0f + (team.size - 1) * 0.25f
-            val lootMult = tierLootMult * modeMult
-            val luckBonus = profileLuck + team.sumOf { it.petBonusLoot } / 4
+        // ALL team members finished their round → enemies physically advance by type speed!
+        val cEc = cur.expeditionCombat
+        val tier = ec.difficultyTier
+        val runSpeed = 65 + tier * 10
+        val specSpeed = 45 + tier * 8
+        val shambSpeed = 35 + tier * 5
 
-            val foodGain = if (zone.foodWaterWeight > 0) ((1 + random.nextInt(zone.foodWaterWeight + 1)) * lootMult * 0.62f).roundToInt() else 0
-            val waterGain = if (zone.foodWaterWeight > 0) ((1 + random.nextInt(zone.foodWaterWeight + 1)) * lootMult * 0.62f).roundToInt() else 0
-            val medGain = if (random.nextInt(10) < zone.medWeight) maxOf(1, (0.6f + tier * 0.35f).roundToInt()) else 0
-            val antiGain = if (zone.id == "hospital" || zone.id == "ambulancias" || zone.id == "farmacia" || random.nextInt(12) < zone.medWeight) 1 else 0
-            val iodineGain = if (random.nextInt(10) < zone.stressItemWeight || zone.id == "farmacia" || zone.id == "clinica_dental") 1 else 0
-            val petFoodGain = if (zone.id == "tienda_mascotas" || random.nextInt(10) < 3) maxOf(1, (tier * 0.6f).roundToInt()) else 0
-            val scrapGain = ((5 + zone.energyScrapWeight * 2 + random.nextInt(6)) * lootMult).roundToInt()
-            val ammoGain = ((zone.ammoWeight * 1.45f + random.nextInt(4)) * lootMult).roundToInt()
+        val nRunDist = if (cEc.runnersRemaining > 0) (cEc.runnersDistance - runSpeed).coerceAtLeast(0) else cEc.runnersDistance
+        val nSpecDist = if (cEc.specialistsRemaining > 0) (cEc.specialistsDistance - specSpeed).coerceAtLeast(0) else cEc.specialistsDistance
+        val nShambDist = if (cEc.shamblersRemaining > 0) (cEc.shamblersDistance - shambSpeed).coerceAtLeast(0) else cEc.shamblersDistance
+        val updatedEc = cEc.copy(
+            runnersDistance = nRunDist,
+            specialistsDistance = nSpecDist,
+            shamblersDistance = nShambDist
+        )
+        val closestAfter = updatedEc.closestEnemyDistance()
 
-            val effectiveDanger = ((zone.danger + tier) / 2.0f).roundToInt().coerceIn(1, 5)
-            val weaponDropId = if (random.nextInt(100) < (zone.weaponDropPct + luckBonus / 2).coerceAtMost(98)) {
-                GameCatalog.pickThematicWeapon(zone.lootTheme, effectiveDanger, random).id
-            } else null
-            val weaponRarity = weaponDropId?.let { ProfileProgression.rollRarity(effectiveDanger, profileLuck, random) }
-            val armorDropId = if (random.nextInt(100) < (zone.armorDropPct + luckBonus / 2).coerceAtMost(98)) {
-                GameCatalog.pickThematicArmor(zone.lootTheme, effectiveDanger, random).id
-            } else null
-            val armorRarity = armorDropId?.let { ProfileProgression.rollRarity(effectiveDanger, profileLuck, random) }
-            val petOffer = if (!hasPetAlready && cur.nightNumber >= allowPetOfferNight && random.nextInt(100) < 35) {
-                ProfileProgression.rollPetOffer(cur.nightNumber, profileLuck, random)
-            } else null
+        val contactRunners = if (nRunDist == 0) cEc.runnersRemaining else 0
+        val contactSpecs = if (nSpecDist == 0) cEc.specialistsRemaining else 0
+        val contactShamb = if (nShambDist == 0) cEc.shamblersRemaining else 0
+        val inMeleeContact = contactRunners + contactSpecs + contactShamb
+        val rangedCoverFire = cEc.specialistsRemaining > 0 && nSpecDist in 1..120
 
-            val totalXp = xpAcc + 16 + zone.danger * 6 + tier * 8
-            val radBase = (zone.danger * 3 + tier * 3 - leader.defense / 3).coerceAtLeast(2)
+        val activeTeamNow = cur.survivors.filter { it.id in ec.participantIds && it.lifeStatus == LifeStatus.VIVO }
+        val nextRound = cEc.roundNumber + 1
+        val nextHumanIdx = activeTeamNow.indexOfFirst { it.isHuman }.coerceAtLeast(0)
+
+        if (inMeleeContact == 0 && !rangedCoverFire) {
             cur = cur.copy(
-                food = cur.food + foodGain,
-                water = cur.water + waterGain,
-                ammo = cur.ammo + ammoGain,
-                sharedScrap = cur.sharedScrap + scrapGain,
-                medkits = cur.medkits + medGain,
-                antibiotics = cur.antibiotics + antiGain,
-                iodineTablets = cur.iodineTablets + iodineGain,
-                petFood = cur.petFood + petFoodGain,
-                totalRunKills = cur.totalRunKills + finalEc.killsThisExp,
-                mainActionTaken = if (leader.isHuman && cur.phase == GamePhase.DIA) true else cur.mainActionTaken,
-                dayStage = if (leader.isHuman && cur.phase == GamePhase.DIA) DayStage.CIERRE else cur.dayStage,
-                expeditionCombat = ExpeditionCombatState(),
-                survivors = cur.survivors.map { s ->
-                    if (s.id in ec.participantIds && s.lifeStatus == LifeStatus.VIVO) {
-                        s.copy(
-                            hunger = (s.hunger - (8 + tier)).coerceAtLeast(0),
-                            thirst = (s.thirst - (10 + tier)).coerceAtLeast(0),
-                            radiationSv = (s.radiationSv + radBase).coerceAtMost(100),
-                            isGuarding = false,
-                            turnActionDone = true
-                        )
-                    } else s
-                }
-            )
-            val gains = buildList {
-                if (scrapGain > 0) add("+$scrapGain CH")
-                if (ammoGain > 0) add("+$ammoGain MUN")
-                if (foodGain > 0) add("+$foodGain Comida")
-                if (waterGain > 0) add("+$waterGain Agua")
-                if (medGain > 0) add("+$medGain Botiquín")
-                if (antiGain > 0) add("+$antiGain Antibiótico")
-                if (iodineGain > 0) add("+$iodineGain Yodo")
-                if (petFoodGain > 0) add("+$petFoodGain Alim.Masc.")
-                if (weaponDropId != null) add("ARMA: ${GameCatalog.weaponById(weaponDropId).name} (${weaponRarity?.label})")
-                if (armorDropId != null) add("EQUIPO: ${GameCatalog.armorById(armorDropId).name} (${armorRarity?.label})")
-                add("+$totalXp XP")
-            }
-            val losses = buildList {
-                if (finalEc.ammoSpent > 0) add("-${finalEc.ammoSpent} MUN")
-                if (radBase > 0) add("+$radBase Sv Radiación")
-            }
-            cur = logColorSummary(
-                cur,
-                "RESUMEN · ${zone.name.uppercase()} Nv.$tier",
-                gains,
-                losses,
-                listOf("MUN" to (ammoGain - finalEc.ammoSpent), "CH" to scrapGain)
-            )
-            if (petOffer != null) {
-                cur = log(cur, ConsoleTag.MASCOTA, leader.name, "¡Mascota encontrada: ${petOffer.species.speciesName} (${petOffer.rarity.label})! Revisa Ficha.", tone = "GAIN")
-            }
-            return TurnResult(
-                cur,
-                LootOutcome(
-                    weaponId = weaponDropId,
-                    weaponRarity = weaponRarity,
-                    armorId = armorDropId,
-                    armorRarity = armorRarity,
-                    foundPetOffer = petOffer,
-                    xpGain = totalXp
+                survivors = cur.survivors.map { if (it.id in ec.participantIds) it.copy(isGuarding = false) else it },
+                expeditionCombat = updatedEc.copy(
+                    distanceMeters = closestAfter,
+                    roundNumber = nextRound,
+                    turnInTeamIndex = nextHumanIdx
                 )
             )
+            cur = log(
+                cur,
+                ConsoleTag.COMBATE,
+                "RONDA $nextRound",
+                "Los hostiles avanzan → ${formatExpDistances(updatedEc)}. ¡Siguen fuera de alcance: 0 daño recibido!"
+            )
+            return TurnResult(cur, LootOutcome(xpGain = xpAcc))
         }
 
-        // Enemies advance and strike back!
-        val nextDist = when {
-            cur.expeditionCombat.distanceMeters > 150 -> 150
-            cur.expeditionCombat.distanceMeters > 70 -> 70
-            else -> 0
+        val target = activeTeamNow.random(random)
+        var rawDmg = 0f
+        var radHit = 0
+        if (inMeleeContact > 0) {
+            rawDmg += (contactRunners * 3.5f + contactSpecs * 4.5f + contactShamb * 2.2f + tier * 3.5f + 4f)
+            if (contactSpecs > 0) radHit += (3 + tier - target.defense / 4).coerceAtLeast(1)
+        } else if (rangedCoverFire) {
+            // Light ranged suppression from raiders/military/acid spitters only at <= 120m
+            rawDmg += (cEc.specialistsRemaining * 1.4f + tier * 2f)
+            radHit += if (ec.zoneId == "hospital" || ec.zoneId == "farmacia") 2 else 0
         }
-        val livingTeam = cur.survivors.filter { it.id in ec.participantIds && it.lifeStatus == LifeStatus.VIVO }
-        val target = livingTeam.random(random)
-        val rawDmg = ((cur.expeditionCombat.runnersRemaining * 3 + cur.expeditionCombat.specialistsRemaining * 4 + ec.difficultyTier * 4 + 4) * if (target.isGuarding) 0.5f else 1f)
-        val dmg = (rawDmg - target.defense * 0.55f).roundToInt().coerceAtLeast(3)
-        val radHit = if (cur.expeditionCombat.specialistsRemaining > 0) (4 + ec.difficultyTier - target.defense / 4).coerceAtLeast(1) else 0
+        val guardMult = if (target.isGuarding) 0.5f else 1f
+        val dmg = ((rawDmg * guardMult) - target.defense * 0.55f).roundToInt().coerceAtLeast(2)
         val nhp = (target.hp - dmg).coerceAtLeast(0)
+
         cur = cur.copy(
             survivors = cur.survivors.map { s ->
                 if (s.id == target.id) s.copy(
@@ -1403,25 +1523,191 @@ object ConsoleTurnEngine {
                     radiationSv = (s.radiationSv + radHit).coerceAtMost(100),
                     lifeStatus = if (nhp <= 0) LifeStatus.MUERTO else LifeStatus.VIVO,
                     isGuarding = false
-                ) else s.copy(isGuarding = false)
+                ) else if (s.id in ec.participantIds) s.copy(isGuarding = false) else s
             },
-            expeditionCombat = cur.expeditionCombat.copy(
-                distanceMeters = nextDist,
-                roundNumber = cur.expeditionCombat.roundNumber + 1,
-                radiationGained = cur.expeditionCombat.radiationGained + radHit
+            expeditionCombat = updatedEc.copy(
+                distanceMeters = closestAfter,
+                roundNumber = nextRound,
+                turnInTeamIndex = nextHumanIdx,
+                radiationGained = cEc.radiationGained + radHit
             )
         )
+        val attackType = if (inMeleeContact > 0) "¡En CONTACTO ($inMeleeContact hostiles)!" else "Fuego lejano (${cEc.specialistLabel} a ${nSpecDist}m)"
         cur = log(
             cur,
             ConsoleTag.PERDIDA,
             "ENEMIGOS",
-            "Ronda ${cur.expeditionCombat.roundNumber} · Distancia: ${if (nextDist > 0) "${nextDist}m" else "CONTACTO"} · ${target.name} recibió -$dmg HP${if (radHit > 0) ", +$radHit Sv" else ""}. Restan ${cur.expeditionCombat.enemiesRemaining} hostiles.",
+            "Ronda $nextRound · ${formatExpDistances(updatedEc)} · $attackType ${target.name} recibió -$dmg HP${if (radHit > 0) ", +$radHit Sv" else ""}. Restan ${cEc.enemiesRemaining}.",
             tone = "LOSS"
         )
         if (cur.survivors.none { it.id in ec.participantIds && it.lifeStatus == LifeStatus.VIVO }) {
             cur = cur.copy(expeditionCombat = ExpeditionCombatState(), mainActionTaken = true, dayStage = DayStage.CIERRE)
         }
         return TurnResult(cur, LootOutcome(xpGain = xpAcc))
+    }
+
+    private fun finishExpeditionVictory(
+        run: RunSnapshot,
+        ec: ExpeditionCombatState,
+        team: List<SurvivorState>,
+        xpAcc: Int,
+        random: Random,
+        profileLuck: Int,
+        allowPetOfferNight: Int
+    ): TurnResult {
+        var cur = run
+        val zone = GameCatalog.zoneById(ec.zoneId)
+        val tier = ec.difficultyTier.coerceIn(1, 3)
+        val finalEc = cur.expeditionCombat
+        val leader = team.first()
+        val tierLootMult = when (tier) {
+            1 -> 0.85f
+            2 -> 1.45f
+            else -> 2.35f
+        }
+        val modeMult = if (ec.soloMode) 1.25f else 1.0f + (team.size - 1) * 0.25f
+        val lootMult = tierLootMult * modeMult
+        val luckBonus = profileLuck + team.sumOf { it.petBonusLoot } / 4
+
+        // STRICT dedicated loot per zone!
+        var foodGain = 0
+        var waterGain = 0
+        var medGain = 0
+        var antiGain = 0
+        var iodineGain = 0
+        var petFoodGain = 0
+        var scrapGain = 0
+        var ammoGain = 0
+        var weaponDropId: String? = null
+        var weaponRarity: ItemRarity? = null
+        var armorDropId: String? = null
+        var armorRarity: ItemRarity? = null
+        var petOffer: PendingPetOffer? = null
+        val effectiveDanger = ((zone.danger + tier * 2) / 2.0f).roundToInt().coerceIn(1, 5)
+
+        when (zone.id) {
+            "supermercado" -> {
+                foodGain = ((2 + random.nextInt(3)) * lootMult).roundToInt().coerceAtLeast(2)
+                waterGain = ((2 + random.nextInt(3)) * lootMult).roundToInt().coerceAtLeast(2)
+            }
+            "hospital" -> {
+                medGain = ((1 + random.nextInt(2)) * tierLootMult).roundToInt().coerceAtLeast(1)
+            }
+            "farmacia" -> {
+                iodineGain = ((1 + random.nextInt(2)) * tierLootMult).roundToInt().coerceAtLeast(1)
+                antiGain = (tierLootMult * 0.9f).roundToInt().coerceAtLeast(1)
+            }
+            "tienda_mascotas" -> {
+                petFoodGain = ((2 + random.nextInt(2)) * tierLootMult).roundToInt().coerceAtLeast(2)
+                if (cur.nightNumber >= allowPetOfferNight && random.nextInt(100) < (50 + tier * 10).coerceAtMost(85)) {
+                    petOffer = ProfileProgression.rollPetOffer(cur.nightNumber, profileLuck, random)
+                }
+            }
+            "armeria" -> {
+                ammoGain = ((8 + random.nextInt(7)) * lootMult).roundToInt().coerceAtLeast(6)
+                if (random.nextInt(100) < (60 + tier * 15 + luckBonus / 2).coerceAtMost(98)) {
+                    weaponDropId = GameCatalog.pickThematicWeapon(LootTheme.MILITAR, effectiveDanger, random).id
+                    weaponRarity = ProfileProgression.rollRarity(effectiveDanger, profileLuck, random)
+                }
+            }
+            "tienda_ropa" -> {
+                scrapGain = ((8 + random.nextInt(8)) * lootMult).roundToInt().coerceAtLeast(6)
+                armorDropId = GameCatalog.pickThematicArmor(LootTheme.CIVIL, effectiveDanger, random).id
+                armorRarity = ProfileProgression.rollRarity(effectiveDanger, profileLuck, random)
+            }
+            "residencial" -> {
+                foodGain = (1 * lootMult).roundToInt()
+                waterGain = (1 * lootMult).roundToInt()
+                scrapGain = ((6 + random.nextInt(6)) * lootMult).roundToInt()
+                if (random.nextInt(100) < 55 + tier * 10) {
+                    weaponDropId = GameCatalog.pickThematicWeapon(LootTheme.CIVIL, effectiveDanger, random).id
+                    weaponRarity = ProfileProgression.rollRarity(effectiveDanger, profileLuck, random)
+                }
+                if (random.nextInt(100) < 60 + tier * 10) {
+                    armorDropId = GameCatalog.pickThematicArmor(LootTheme.CIVIL, effectiveDanger, random).id
+                    armorRarity = ProfileProgression.rollRarity(effectiveDanger, profileLuck, random)
+                }
+            }
+            else -> { // base_militar
+                ammoGain = ((6 + random.nextInt(6)) * lootMult).roundToInt()
+                scrapGain = ((8 + random.nextInt(8)) * lootMult).roundToInt()
+                medGain = if (tier >= 2) 1 else 0
+                if (random.nextInt(100) < (70 + tier * 10).coerceAtMost(98)) {
+                    weaponDropId = GameCatalog.pickThematicWeapon(LootTheme.MILITAR, effectiveDanger.coerceAtLeast(2), random).id
+                    weaponRarity = ProfileProgression.rollRarity(effectiveDanger.coerceAtLeast(2), profileLuck, random)
+                }
+                if (random.nextInt(100) < (65 + tier * 10).coerceAtMost(98)) {
+                    armorDropId = GameCatalog.pickThematicArmor(LootTheme.MILITAR, effectiveDanger.coerceAtLeast(2), random).id
+                    armorRarity = ProfileProgression.rollRarity(effectiveDanger.coerceAtLeast(2), profileLuck, random)
+                }
+            }
+        }
+
+        val totalXp = xpAcc + 18 + zone.danger * 6 + tier * 12
+        val radBase = (zone.danger * 2 + tier * 3 - leader.defense / 3).coerceAtLeast(1)
+        cur = cur.copy(
+            food = cur.food + foodGain,
+            water = cur.water + waterGain,
+            ammo = cur.ammo + ammoGain,
+            sharedScrap = cur.sharedScrap + scrapGain,
+            medkits = cur.medkits + medGain,
+            antibiotics = cur.antibiotics + antiGain,
+            iodineTablets = cur.iodineTablets + iodineGain,
+            petFood = cur.petFood + petFoodGain,
+            totalRunKills = cur.totalRunKills + finalEc.killsThisExp,
+            mainActionTaken = if (leader.isHuman && cur.phase == GamePhase.DIA) true else cur.mainActionTaken,
+            dayStage = if (leader.isHuman && cur.phase == GamePhase.DIA) DayStage.CIERRE else cur.dayStage,
+            expeditionCombat = ExpeditionCombatState(),
+            survivors = cur.survivors.map { s ->
+                if (s.id in ec.participantIds && s.lifeStatus == LifeStatus.VIVO) {
+                    s.copy(
+                        hunger = (s.hunger - (6 + tier)).coerceAtLeast(0),
+                        thirst = (s.thirst - (8 + tier)).coerceAtLeast(0),
+                        radiationSv = (s.radiationSv + radBase).coerceAtMost(100),
+                        isGuarding = false,
+                        turnActionDone = true
+                    )
+                } else s
+            }
+        )
+        val gains = buildList {
+            if (scrapGain > 0) add("+$scrapGain CH")
+            if (ammoGain > 0) add("+$ammoGain MUN")
+            if (foodGain > 0) add("+$foodGain Comida")
+            if (waterGain > 0) add("+$waterGain Agua")
+            if (medGain > 0) add("+$medGain Botiquín")
+            if (antiGain > 0) add("+$antiGain Antibiótico")
+            if (iodineGain > 0) add("+$iodineGain Yodo")
+            if (petFoodGain > 0) add("+$petFoodGain Alim.Masc.")
+            if (weaponDropId != null) add("ARMA: ${GameCatalog.weaponById(weaponDropId).name} (${weaponRarity?.label})")
+            if (armorDropId != null) add("EQUIPO: ${GameCatalog.armorById(armorDropId).name} (${armorRarity?.label})")
+            add("+$totalXp XP")
+        }
+        val losses = buildList {
+            if (finalEc.ammoSpent > 0) add("-${finalEc.ammoSpent} MUN")
+            if (radBase > 0) add("+$radBase Sv Radiación")
+        }
+        cur = logColorSummary(
+            cur,
+            "ZONA DESPEJADA · ${zone.name.uppercase()} Nv.$tier",
+            gains,
+            losses,
+            listOf("MUN" to (ammoGain - finalEc.ammoSpent), "CH" to scrapGain)
+        )
+        if (petOffer != null) {
+            cur = log(cur, ConsoleTag.MASCOTA, leader.name, "¡Mascota rescatada: ${petOffer.species.speciesName} (${petOffer.rarity.label})! Puedes adoptarla o fusionarla en Mascotas.", tone = "GAIN")
+        }
+        return TurnResult(
+            cur,
+            LootOutcome(
+                weaponId = weaponDropId,
+                weaponRarity = weaponRarity,
+                armorId = armorDropId,
+                armorRarity = armorRarity,
+                foundPetOffer = petOffer,
+                xpGain = totalXp
+            )
+        )
     }
 
     private fun resolveRescueMission(
@@ -1534,10 +1820,7 @@ object ConsoleTurnEngine {
                         cur = adjustAffinity(cur, ev.actorId, m.id, c.affinityDelta)
                     }
                 }
-                EventScope.SOLO -> {
-                    val mate = cur.livingSurvivors().firstOrNull { it.id != ev.actorId }
-                    if (mate != null) cur = adjustAffinity(cur, ev.actorId, mate.id, c.affinityDelta)
-                }
+                EventScope.SOLO -> Unit
             }
         }
 
@@ -1577,11 +1860,12 @@ object ConsoleTurnEngine {
             gains.size > 1 && losses.isEmpty() -> "GAIN"
             else -> ""
         }
+        val scopeLabel = if (ev.scope == EventScope.GRUPO) "Grupal" else "Individual"
         cur = log(
             cur,
             ConsoleTag.HISTORIA,
             ev.actorName,
-            "$actorLabel robó carta «${ev.title}»: ${c.resultText} [$deltaSummary]",
+            "[$scopeLabel] $actorLabel robó carta «${ev.title}»: ${c.resultText} [$deltaSummary]",
             tone = cardTone
         )
         if (c.requestHelpItem.isNotBlank()) {
@@ -1651,7 +1935,7 @@ object ConsoleTurnEngine {
                     return TurnResult(advanceDayTurn(cur))
                 }
                 val gen = LocalEventDeck.generateEvent(cur, s, random)
-                val updatedKeys = (cur.recentEventKeys + gen.coreKey).takeLast(36)
+                val updatedKeys = (cur.recentEventKeys + gen.coreKey).takeLast(150)
                 val withEv = cur.copy(dayEvent = gen.event, recentEventKeys = updatedKeys)
                 val picked = pickBestAiEventChoice(withEv, s, gen.event, random)
                 val res = applyDayEventChoiceWithResult(withEv, picked.id)
@@ -1811,8 +2095,8 @@ object ConsoleTurnEngine {
     private fun executeAiMainAction(run: RunSnapshot, s: SurvivorState, random: Random): TurnResult {
         var cur = run
         val hpRatio = if (s.maxHp > 0) s.hp.toFloat() / s.maxHp else 1f
-        val maxTier = (1 + cur.nightNumber / 8).coerceIn(1, 4)
-        val tier = (1 + random.nextInt(maxTier)).coerceIn(1, 5)
+        val maxTier = (1 + cur.nightNumber / 12).coerceIn(1, 3)
+        val tier = (1 + random.nextInt(maxTier)).coerceIn(1, 3)
 
         // If severely hurt or heavily irradiated, rest in shelter!
         if (hpRatio < 0.48f || s.radiationSv >= 72) {
@@ -1824,17 +2108,16 @@ object ConsoleTurnEngine {
             return TurnResult(repairBarricade(cur, s.id))
         }
 
-        // Determine priority zone from bunker needs across all 16 maps
+        // Determine priority zone across the 8 clean zones
         val neededZoneId = when {
-            cur.food < 7 -> "supermercado"
-            cur.water < 7 -> "potabilizadora"
-            cur.antibiotics < 1 -> listOf("hospital", "ambulancias", "farmacia").random(random)
-            cur.medkits < 2 -> listOf("ambulancias", "clinica_dental", "farmacia").random(random)
-            cur.ammo < 14 -> listOf("armeria", "comisaria").random(random)
-            cur.iodineTablets < 1 -> listOf("clinica_dental", "farmacia").random(random)
-            cur.sharedScrap < 16 -> listOf("ferreteria", "metro").random(random)
-            cur.petFood < 1 -> listOf("tienda_mascotas", "supermercado").random(random)
-            else -> GameCatalog.expeditionZones.filter { it.danger <= (1 + cur.nightNumber / 10).coerceAtMost(5) }.random(random).id
+            cur.food < 7 || cur.water < 7 -> "supermercado"
+            cur.medkits < 2 -> "hospital"
+            cur.antibiotics < 1 || cur.iodineTablets < 1 -> "farmacia"
+            cur.petFood < 1 -> "tienda_mascotas"
+            cur.ammo < 14 -> "armeria"
+            cur.sharedScrap < 16 -> "tienda_ropa"
+            cur.nightNumber >= 8 -> "base_militar"
+            else -> "residencial"
         }
 
         val livingOthers = cur.livingSurvivors().filter { it.id != s.id }
@@ -1954,6 +2237,10 @@ object ConsoleTurnEngine {
                 runnersRemaining = runners,
                 shamblersRemaining = shamblers,
                 specialistsRemaining = specialists,
+                distanceMeters = 300,
+                runnersDistance = 300,
+                specialistsDistance = 300,
+                shamblersDistance = 300,
                 breachPressure = (runners * 2 + specialists * 3).coerceAtMost(95),
                 hordeSector = sector,
                 hordeDmgPerStrike = 10 + run.nightNumber * 2,
@@ -1990,6 +2277,12 @@ object ConsoleTurnEngine {
         if (run.phase != GamePhase.NOCHE || !run.nightCombat.active) return TurnResult(run)
         val actor = run.survivors.firstOrNull { it.id == actorId } ?: return TurnResult(run)
         if (actor.lifeStatus != LifeStatus.VIVO) return TurnResult(run)
+        if (action == NightAction.CUERPO && run.nightCombat.closestEnemyDistance() > 25) {
+            val closest = run.nightCombat.closestEnemyDistance()
+            return TurnResult(
+                log(run, ConsoleTag.SISTEMA, actor.name, "La horda sigue a ${closest}m: demasiado lejos para golpear cuerpo a cuerpo. Usa DISPARAR o CUBRIR.")
+            )
+        }
 
         var xpAcc = 0
         val firstRes = applySingleNightAction(run, actor, action, random)
@@ -2039,12 +2332,7 @@ object ConsoleTurnEngine {
         val nextHumanOrLiving = cur.survivors.indexOfFirst { it.lifeStatus == LifeStatus.VIVO && it.isHuman }
             .takeIf { it >= 0 } ?: cur.survivors.indexOfFirst { it.lifeStatus == LifeStatus.VIVO }
         val nextRound = cur.nightCombat.roundNumber + 1
-        val nextDist = when (nextRound) {
-            1 -> 300
-            2 -> 180
-            3 -> 80
-            else -> 0
-        }
+        val closestDist = cur.nightCombat.closestEnemyDistance()
         cur = cur.copy(
             turnIndex = nextHumanOrLiving,
             survivors = cur.survivors.map { s ->
@@ -2056,15 +2344,14 @@ object ConsoleTurnEngine {
             nightCombat = cur.nightCombat.copy(
                 nightTurnIndex = nextHumanOrLiving,
                 roundNumber = nextRound,
-                distanceMeters = nextDist
+                distanceMeters = closestDist
             )
         )
-        val distanceLabel = if (nextDist > 0) "${nextDist}m" else "PORTÓN"
         cur = log(
             cur,
             ConsoleTag.COMBATE,
             "RONDA $nextRound",
-            "Horda a $distanceLabel: restan ${cur.nightCombat.hordeRemaining} hostiles (${cur.nightCombat.runnersRemaining} Corredores, ${cur.nightCombat.shamblersRemaining} Caminantes, ${cur.nightCombat.specialistsRemaining} Irradiados)${if (cur.nightCombat.bossActive) " + ${cur.nightCombat.bossName} (${cur.nightCombat.bossHp} HP)" else ""}. Barricada: ${cur.barricadeHp}/${cur.barricadeMaxHp}."
+            "${formatNightDistances(cur.nightCombat)} · Restan ${cur.nightCombat.hordeRemaining} hostiles${if (cur.nightCombat.bossActive) " + ${cur.nightCombat.bossName} (${cur.nightCombat.bossHp} HP)" else ""}. Barricada: ${cur.barricadeHp}/${cur.barricadeMaxHp}."
         )
         return TurnResult(cur, LootOutcome(xpGain = xpAcc))
     }
@@ -2076,7 +2363,8 @@ object ConsoleTurnEngine {
         run.barricadeHp < run.barricadeMaxHp * 0.35f && run.sharedScrap >= 10 -> NightAction.REPARAR
         s.skillCooldownLeft == 0 -> NightAction.HABILIDAD
         !s.isMelee && run.ammo >= 3 -> NightAction.DISPARAR
-        else -> NightAction.CUERPO
+        run.nightCombat.closestEnemyDistance() <= 25 -> NightAction.CUERPO
+        else -> NightAction.CUBRIR
     }
 
     private fun distributeKills(
@@ -2108,10 +2396,46 @@ object ConsoleTurnEngine {
         return Triple(kr, ksh, ksp)
     }
 
-    private fun formatKillsBreakdown(kr: Int, ksh: Int, ksp: Int): String = buildList {
+    private fun formatNightDistances(nc: NightCombatState): String {
+        val parts = buildList {
+            if (nc.runnersRemaining > 0) add("Corredores ${if (nc.runnersDistance > 0) "${nc.runnersDistance}m" else "PORTÓN"}")
+            if (nc.specialistsRemaining > 0) add("Ácidos ${if (nc.specialistsDistance > 0) "${nc.specialistsDistance}m" else "PORTÓN"}")
+            if (nc.shamblersRemaining > 0) add("Caminantes ${if (nc.shamblersDistance > 0) "${nc.shamblersDistance}m" else "PORTÓN"}")
+        }
+        return parts.joinToString(" · ").ifBlank { "Despejado" }
+    }
+
+    private fun distributeKillsByDistance(
+        nc: NightCombatState,
+        desiredKills: Int
+    ): Triple<Int, Int, Int> {
+        var r = nc.runnersRemaining
+        var sh = nc.shamblersRemaining
+        var sp = nc.specialistsRemaining
+        var left = desiredKills.coerceAtMost(r + sh + sp)
+        if (left <= 0) return Triple(0, 0, 0)
+        var kr = 0
+        var ksp = 0
+        var ksh = 0
+        while (left > 0) {
+            val closest = listOfNotNull(
+                if (r > 0) "R" to nc.runnersDistance else null,
+                if (sp > 0) "SP" to nc.specialistsDistance else null,
+                if (sh > 0) "SH" to nc.shamblersDistance else null
+            ).minByOrNull { it.second }?.first ?: break
+            when (closest) {
+                "R" -> { r--; kr++; left-- }
+                "SP" -> { sp--; ksp++; left-- }
+                else -> { sh--; ksh++; left-- }
+            }
+        }
+        return Triple(kr, ksh, ksp)
+    }
+
+    private fun formatKillsBreakdown(kr: Int, ksh: Int, ksp: Int, specLabel: String = "Ácido"): String = buildList {
         if (kr > 0) add("$kr Corredor${if (kr > 1) "es" else ""}")
         if (ksh > 0) add("$ksh Caminante${if (ksh > 1) "s" else ""}")
-        if (ksp > 0) add("$ksp Ácido${if (ksp > 1) "s" else ""}")
+        if (ksp > 0) add("$ksp $specLabel${if (ksp > 1 && !specLabel.endsWith("s")) "s" else ""}")
     }.joinToString(" + ").ifBlank { "0 hostiles" }
 
     private fun applySingleNightAction(
@@ -2135,7 +2459,7 @@ object ConsoleTurnEngine {
                     return applySingleNightAction(cur, actor, NightAction.CUERPO, random)
                 }
                 val baseKills = (actor.attack / 10f * dmgMult).roundToInt().coerceAtLeast(2) + petStrike
-                val (kr, ksh, ksp) = distributeKills(nc, baseKills, prioritizeFast = true)
+                val (kr, ksh, ksp) = distributeKillsByDistance(nc, baseKills)
                 val kills = kr + ksh + ksp
                 val bossDmg = if (nc.bossActive) (actor.attack * dmgMult).roundToInt() else 0
                 val xp = kills * 3 + if (bossDmg > 0) 12 else 0
@@ -2158,13 +2482,19 @@ object ConsoleTurnEngine {
                 )
             }
             NightAction.CUERPO -> {
+                val closest = nc.closestEnemyDistance()
+                if (closest > 25) {
+                    return TurnResult(
+                        log(cur, ConsoleTag.SISTEMA, actor.name, "La horda sigue a ${closest}m: demasiado lejos para golpear cuerpo a cuerpo. Usa DISPARAR o CUBRIR.")
+                    )
+                }
                 val meleePower = (actor.secondaryWeaponDamage + actor.attack / 4).coerceAtLeast(18)
                 val baseKills = (meleePower / 11f * dmgMult).roundToInt().coerceAtLeast(1) + petStrike
-                val (kr, ksh, ksp) = distributeKills(nc, baseKills, prioritizeFast = false)
+                val (kr, ksh, ksp) = distributeKillsByDistance(nc, baseKills)
                 val kills = kr + ksh + ksp
                 val fracturePenalty = if (actor.medicalStatus == MedicalStatus.FRACTURA) 10 else 0
                 val biteChance = (if (actor.roleId == RoleId.BOMBERO || actor.roleId == RoleId.VIGILANTE) 16 else 28) + fracturePenalty
-                val bitten = random.nextInt(100) < biteChance
+                val bitten = closest == 0 && random.nextInt(100) < biteChance
                 val xp = kills * 3 + 2
                 var updatedActor = actor
                 var note = "Golpeó con ${actor.secondaryWeaponName} (0 MUN) → ¡${formatKillsBreakdown(kr, ksh, ksp)} abatidos! (+$xp XP)"
@@ -2285,20 +2615,71 @@ object ConsoleTurnEngine {
 
     private fun resolveHordeCounterattack(run: RunSnapshot, random: Random): RunSnapshot {
         val nc = run.nightCombat
+        val runSpeed = 70 + run.nightNumber / 3
+        val specSpeed = 50 + run.nightNumber / 4
+        val shambSpeed = 38 + run.nightNumber / 5
+
+        val nRunDist = if (nc.runnersRemaining > 0) (nc.runnersDistance - runSpeed).coerceAtLeast(0) else nc.runnersDistance
+        val nSpecDist = if (nc.specialistsRemaining > 0) (nc.specialistsDistance - specSpeed).coerceAtLeast(0) else nc.specialistsDistance
+        val nShambDist = if (nc.shamblersRemaining > 0) (nc.shamblersDistance - shambSpeed).coerceAtLeast(0) else nc.shamblersDistance
+
+        val movedNc = nc.copy(
+            runnersDistance = nRunDist,
+            specialistsDistance = nSpecDist,
+            shamblersDistance = nShambDist,
+            distanceMeters = listOfNotNull(
+                if (nc.runnersRemaining > 0) nRunDist else null,
+                if (nc.specialistsRemaining > 0) nSpecDist else null,
+                if (nc.shamblersRemaining > 0) nShambDist else null
+            ).minOrNull() ?: 0
+        )
+
+        val runnersAtGate = if (nRunDist == 0) nc.runnersRemaining else 0
+        val specsAtGate = if (nSpecDist == 0) nc.specialistsRemaining else 0
+        val shambAtGate = if (nShambDist == 0) nc.shamblersRemaining else 0
+        val bossAtGate = nc.bossActive && movedNc.distanceMeters == 0
+        val totalAtGate = runnersAtGate + specsAtGate + shambAtGate
+        val rangedAcid = nc.specialistsRemaining > 0 && nSpecDist in 1..120
+
         val vigilanteInTeam = run.livingSurvivors().any { it.roleId == RoleId.VIGILANTE }
-        val basePressure = (nc.runnersRemaining * 1.9f + nc.shamblersRemaining * 1.2f + nc.specialistsRemaining * 2.1f + if (nc.bossActive) 34f else 0f) * run.weather.enemyDmgMult
-        val barrDmg = ((basePressure * 0.60f) * if (vigilanteInTeam) 0.78f else 1f).roundToInt().coerceAtLeast(8)
+        var barrDmg = 0
+        if (totalAtGate > 0 || bossAtGate) {
+            val basePressure = (runnersAtGate * 1.9f + shambAtGate * 1.2f + specsAtGate * 2.1f + if (bossAtGate) 34f else 0f) * run.weather.enemyDmgMult
+            barrDmg = ((basePressure * 0.60f) * if (vigilanteInTeam) 0.78f else 1f).roundToInt().coerceAtLeast(6)
+        } else if (rangedAcid) {
+            barrDmg = (nc.specialistsRemaining * 0.8f * run.weather.enemyDmgMult).roundToInt().coerceAtLeast(2)
+        }
+
         val newBarr = (run.barricadeHp - barrDmg).coerceAtLeast(0)
         var cur = run.copy(
             barricadeHp = newBarr,
-            nightCombat = nc.copy(breachPressure = (nc.breachPressure + 8).coerceIn(0, 100))
+            nightCombat = movedNc.copy(
+                breachPressure = if (totalAtGate > 0) (nc.breachPressure + 8).coerceIn(0, 100) else nc.breachPressure
+            )
         )
-        cur = log(
-            cur,
-            ConsoleTag.COMBATE,
-            "OLEADA",
-            "Los Corredores y Ácidos cargan contra el portón fijo: -$barrDmg HP Barricada (queda $newBarr/${cur.barricadeMaxHp})."
-        )
+
+        cur = if (barrDmg == 0) {
+            log(
+                cur,
+                ConsoleTag.COMBATE,
+                "AVANCE",
+                "La horda avanza → ${formatNightDistances(movedNc)}. ¡El portón sigue intacto esta ronda (0 daño)!"
+            )
+        } else if (totalAtGate == 0 && !bossAtGate && rangedAcid) {
+            log(
+                cur,
+                ConsoleTag.COMBATE,
+                "AVANCE",
+                "Avance → ${formatNightDistances(movedNc)}. Salpicadura ácida lejana: -$barrDmg HP Barricada ($newBarr/${cur.barricadeMaxHp})."
+            )
+        } else {
+            log(
+                cur,
+                ConsoleTag.COMBATE,
+                "OLEADA",
+                "¡${totalAtGate} hostiles golpean el PORTÓN! -$barrDmg HP Barricada (queda $newBarr/${cur.barricadeMaxHp})."
+            )
+        }
 
         // Bleeding / infection ticks hit inside combat if untreated!
         cur.livingSurvivors().filter { it.medicalStatus == MedicalStatus.SANGRADO || it.medicalStatus == MedicalStatus.INFECCION }

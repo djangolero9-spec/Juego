@@ -96,7 +96,7 @@ fun ApocalypsePrologueOverlay(
             }
             HorizontalDivider(color = CrtBorder)
             Text(
-                "4 sobrevivientes · 19 zonas × 5 niveles · Combate dual (fuego + cuerpo a cuerpo)",
+                "4 sobrevivientes · 8 zonas × 3 niveles · Combate táctico por distancias",
                 style = MaterialTheme.typography.labelSmall,
                 color = PhosphorMint
             )
@@ -311,18 +311,14 @@ private fun zoneIcon(zone: ExpeditionZoneState): ImageVector = when (zone.id) {
 
 private fun tierColor(tier: Int): Color = when (tier) {
     1 -> PhosphorMint
-    2 -> RadioCyan
-    3 -> NixieAmber
-    4 -> RadOchre
+    2 -> NixieAmber
     else -> NeonCoral
 }
 
 private fun tierSubtitle(tier: Int): String = when (tier) {
-    1 -> "Riesgo bajo · Enemigos débiles · Equipo civil y víveres"
-    2 -> "Riesgo medio · Botín estándar · Más munición y medicinas"
-    3 -> "Asalto serio · Buen botín · Riesgo de heridas y radiación"
-    4 -> "Zona roja · Botín pesado · Armas raras y mutantes"
-    else -> "Zona letal · Botín máximo · Peligro extremo de muerte"
+    1 -> "Fácil · Enemigos lentos · Ideal para abastecerse"
+    2 -> "Difícil · Más botín y munición · Riesgo de heridas"
+    else -> "Extremo · Enemigos rápidos · Máximo botín y rareza"
 }
 
 @Composable
@@ -352,14 +348,14 @@ fun FloatingExplorePanel(
                 color = MutedAshText,
                 style = MaterialTheme.typography.bodySmall
             )
-            (1..5).forEach { tier ->
+            (1..3).forEach { tier ->
                 val c = tierColor(tier)
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = c.copy(alpha = 0.14f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
+                        .heightIn(min = 58.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .border(1.5.dp, c.copy(alpha = 0.7f), RoundedCornerShape(12.dp))
                         .clickable { onSelectTier(tier) }
@@ -387,11 +383,9 @@ fun FloatingExplorePanel(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = when (tier) {
-                                    1 -> "Exploración Cauta"
-                                    2 -> "Incursión Tensa"
-                                    3 -> "Asalto Profundo"
-                                    4 -> "Zona Roja"
-                                    else -> "Infierno Nuclear"
+                                    1 -> "Fácil"
+                                    2 -> "Difícil"
+                                    else -> "Extremo"
                                 },
                                 color = c,
                                 fontWeight = FontWeight.Bold,
@@ -404,21 +398,19 @@ fun FloatingExplorePanel(
                 }
             }
         } else {
-            val tierDropFactor = 1.0f + (selectedTier - 1) * 0.12f
             GameCatalog.expeditionZones.forEach { zone ->
-                val zc = tierColor(zone.danger)
-                val wPct = (zone.weaponDropPct * tierDropFactor).toInt().coerceAtMost(98)
-                val aPct = (zone.armorDropPct * tierDropFactor).toInt().coerceAtMost(98)
-                val lootBadges = buildList {
-                    if (zone.id == "tienda_mascotas") add("Alim.Masc.")
-                    if (zone.stressItemWeight >= 4 || zone.id == "clinica_dental") add("Yodo")
-                    if (zone.medWeight >= 4) add("Botiquín")
-                    if (zone.foodWaterWeight >= 5) add("Víveres")
-                    if (zone.ammoWeight >= 5) add("Munición")
-                    if (zone.armorDropPct >= 68) add("Ropa $aPct%")
-                    if (zone.weaponDropPct >= 62) add("Armas $wPct%")
-                    if (isEmpty()) add("Arma $wPct% · Ropa $aPct%")
+                val zc = tierColor(zone.danger.coerceIn(1, 3))
+                val primaryLootBadge = when (zone.id) {
+                    "supermercado" -> "SOLO COMIDA Y AGUA"
+                    "hospital" -> "SOLO BOTIQUINES"
+                    "farmacia" -> "SOLO YODO Y ANTIBIÓTICOS"
+                    "tienda_mascotas" -> "ALIM. MASCOTA + RESCATE"
+                    "armeria" -> "SOLO MUNICIÓN Y ARMAS"
+                    "tienda_ropa" -> "SOLO ROPA Y CHATARRA"
+                    "residencial" -> "MIXTA CIVIL"
+                    else -> "MIXTA MILITAR"
                 }
+                val lootBadges = listOf(primaryLootBadge)
 
                 Surface(
                     shape = RoundedCornerShape(12.dp),
@@ -1002,19 +994,25 @@ fun UnifiedCombatDeck(
     me: SurvivorState?,
     isExpedition: Boolean,
     isMyTurn: Boolean,
-    onCombatAction: (NightAction) -> Unit
+    onCombatAction: (NightAction) -> Unit,
+    onRetreatExpedition: () -> Unit = {}
 ) {
     val ec = run.expeditionCombat
     val nc = run.nightCombat
-    val distance = if (isExpedition) ec.distanceMeters else nc.distanceMeters
+    val closestDist = if (isExpedition) ec.closestEnemyDistance() else nc.closestEnemyDistance()
     val roundNum = if (isExpedition) ec.roundNumber else nc.roundNumber
     val remaining = if (isExpedition) ec.enemiesRemaining else nc.hordeRemaining
     val initial = if (isExpedition) ec.enemiesInitial else nc.hordeInitial
     val runners = if (isExpedition) ec.runnersRemaining else nc.runnersRemaining
     val shamblers = if (isExpedition) ec.shamblersRemaining else nc.shamblersRemaining
     val specialists = if (isExpedition) ec.specialistsRemaining else nc.specialistsRemaining
+    val runDist = if (isExpedition) ec.runnersDistance else nc.runnersDistance
+    val shambDist = if (isExpedition) ec.shamblersDistance else nc.shamblersDistance
+    val specDist = if (isExpedition) ec.specialistsDistance else nc.specialistsDistance
+    val specLabel = if (isExpedition) ec.specialistLabel.take(6) else "Ácidos"
     val title = if (isExpedition) "EXPEDICIÓN · ${ec.zoneName.uppercase()} (Nv.${ec.difficultyTier})" else "ASEDIO NOCTURNO · ${nc.hordeSector.uppercase()}"
-    val distLabel = if (distance <= 10) "CONTACTO CUERPO A CUERPO" else "${distance}m"
+    val distLabel = if (closestDist == 0) (if (isExpedition) "CONTACTO" else "PORTÓN") else "${closestDist}m"
+    val canMelee = isMyTurn && closestDist <= 25
 
     val cooldown = me?.skillCooldownLeft ?: 0
     val canSkill = isMyTurn && cooldown == 0
@@ -1040,11 +1038,11 @@ fun UnifiedCombatDeck(
             Spacer(Modifier.width(6.dp))
             Surface(
                 shape = RoundedCornerShape(6.dp),
-                color = if (distance <= 10) NeonCoralContainer else RadioCyan.copy(alpha = 0.2f)
+                color = if (closestDist == 0) NeonCoralContainer else RadioCyan.copy(alpha = 0.2f)
             ) {
                 Text(
                     distLabel,
-                    color = if (distance <= 10) NeonCoral else RadioCyan,
+                    color = if (closestDist == 0) NeonCoral else RadioCyan,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -1065,10 +1063,24 @@ fun UnifiedCombatDeck(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            MiniStatPill("Corred.", "$runners", NeonCoral, Modifier.weight(1f))
-            MiniStatPill("Camin.", "$shamblers", NixieAmber, Modifier.weight(1f))
-            MiniStatPill(if (isExpedition) "Irrad." else "Ácidos", "$specialists", PhosphorMint, Modifier.weight(1f))
-            MiniStatPill("Dist.", if (distance <= 10) "0m" else "${distance}m", RadioCyan, Modifier.weight(0.9f))
+            MiniStatPill(
+                "Cor",
+                if (runners > 0) "$runners·${if (runDist == 0) "0m" else "${runDist}m"}" else "0",
+                NeonCoral,
+                Modifier.weight(1f)
+            )
+            MiniStatPill(
+                "Cam",
+                if (shamblers > 0) "$shamblers·${if (shambDist == 0) "0m" else "${shambDist}m"}" else "0",
+                NixieAmber,
+                Modifier.weight(1f)
+            )
+            MiniStatPill(
+                specLabel,
+                if (specialists > 0) "$specialists·${if (specDist == 0) "0m" else "${specDist}m"}" else "0",
+                PhosphorMint,
+                Modifier.weight(1f)
+            )
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1083,9 +1095,9 @@ fun UnifiedCombatDeck(
             )
             CombatActionButton(
                 title = "GOLPEAR",
-                subtitle = "$secondaryName · 0 MUN",
+                subtitle = if (closestDist > 25) "Lejos (${closestDist}m)" else "$secondaryName · 0 MUN",
                 icon = Icons.Default.Hardware,
-                enabled = isMyTurn,
+                enabled = canMelee,
                 containerColor = NeonCoral,
                 onClick = { onCombatAction(NightAction.CUERPO) },
                 modifier = Modifier.weight(1f).testTag("combat_action_golpear")
@@ -1102,6 +1114,15 @@ fun UnifiedCombatDeck(
             onClick = { onCombatAction(NightAction.HABILIDAD) },
             modifier = Modifier.fillMaxWidth().testTag("combat_action_habilidad")
         )
+
+        if (isExpedition) {
+            Text(
+                "Curarse en expedición es GRATIS (no consume tu turno de ataque).",
+                color = PhosphorMint,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium
+            )
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             OutlinedButton(
@@ -1155,6 +1176,20 @@ fun UnifiedCombatDeck(
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("combat_action_cubrir")
             ) {
                 Text("Cubrir", fontSize = 10.sp, color = RadioCyan, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+            }
+        }
+
+        if (isExpedition) {
+            OutlinedButton(
+                onClick = onRetreatExpedition,
+                enabled = isMyTurn,
+                border = BorderStroke(1.dp, NeonCoral.copy(alpha = 0.85f)),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("combat_action_retreat")
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = NeonCoral, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("RETIRARSE (SALVAR LA VIDA · 0 BOTÍN)", color = NeonCoral, fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1, softWrap = false)
             }
         }
     }

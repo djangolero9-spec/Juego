@@ -13,6 +13,7 @@ object LanProtocol {
     const val DEFAULT_PORT = 47890
     const val DISCOVERY_UDP_PORT = 47891
     const val BEACON_PREFIX = "FC86_BEACON|"
+    const val PROBE_PREFIX = "FC86_PROBE"
     const val MAX_PLAYERS = 4
 
     const val PKT_JOIN = "JOIN"
@@ -33,6 +34,8 @@ object LanProtocol {
     const val PKT_DISMISS_PROLOGUE = "DISMISS_PROLOGUE"
     const val PKT_END_TURN = "END_TURN"
     const val PKT_NIGHT_ACTION = "NIGHT_ACTION"
+    const val PKT_REQUEST_DAY_EVENT = "REQ_DAY_EVENT"
+    const val PKT_EXPEDITION_RETREAT = "EXP_RETREAT"
     const val PKT_SURRENDER = "SURRENDER"
 
     private val moshi: Moshi = Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
@@ -88,9 +91,7 @@ object LanProtocol {
                 if (bcast is Inet4Address) list.add(bcast)
             }
         }
-        if (list.isEmpty()) {
-            list.add(Inet4Address.getByName("255.255.255.255") as Inet4Address)
-        }
+        runCatching { list.add(Inet4Address.getByName("255.255.255.255") as Inet4Address) }
         list.distinct()
     }.getOrDefault(emptyList())
 }

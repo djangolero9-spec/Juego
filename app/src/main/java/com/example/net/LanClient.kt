@@ -41,6 +41,8 @@ class LanClient(
     private var writer: BufferedWriter? = null
     private var readerJob: Job? = null
     private var udpListenJob: Job? = null
+    private var udpProbeJob: Job? = null
+    private var subnetScanJob: Job? = null
     private var keepaliveJob: Job? = null
     private var nsdManager: NsdManager? = null
     private var discListener: NsdManager.DiscoveryListener? = null
@@ -95,6 +97,47 @@ class LanClient(
             }
             runCatching { udp?.close() }
         }
+        // Active UDP probe: asks any host on Wi-Fi/hotspot to reply via unicast!
+        udpProbeJob = scope.launch {
+            var sender: DatagramSocket? = null
+            runCatching {
+                sender = DatagramSocket().apply { broadcast = true }
+                val probeBytes = LanProtocol.PROBE_PREFIX.toByteArray(Charsets.UTF_8)
+                while (isActive) {
+                    LanProtocol.getBroadcastAddresses().forEach { addr ->
+                        runCatching {
+                            sender?.send(DatagramPacket(probeBytes, probeBytes.size, addr, LanProtocol.DISCOVERY_UDP_PORT))
+                        }
+                    }
+                    delay(2000L)
+                }
+            }
+            runCatching { sender?.close() }
+        }
+        // Quiet /24 subnet TCP port fallback (handles AP isolation / blocked UDP broadcast)
+        subnetScanJob = scope.launch {
+            val myIp = LanProtocol.getLocalIpv4Address()
+            val prefix = myIp.substringBeforeLast(".", missingDelimiterValue = "")
+            if (prefix.isBlank() || myIp == "127.0.0.1") return@launch
+            val candidates = (1..254).map { "$prefix.$it" }.filter { it != myIp }
+            candidates.chunked(24).forEach { batch ->
+                if (!isActive) return@launch
+                val jobs = batch.map { ip ->
+                    launch {
+                        val reachable = runCatching {
+                            Socket().use { s ->
+                                s.connect(InetSocketAddress(ip, LanProtocol.DEFAULT_PORT), 220)
+                                true
+                            }
+                        }.getOrDefault(false)
+                        if (reachable) {
+                            addRoom(DiscoveredRoom("Refugio LAN ($ip)", ip, LanProtocol.DEFAULT_PORT))
+                        }
+                    }
+                }
+                jobs.forEach { it.join() }
+            }
+        }
         // Secondary discovery: mDNS NsdManager fallback
         runCatching {
             val mgr = context.getSystemService(Context.NSD_SERVICE) as NsdManager
@@ -136,6 +179,10 @@ class LanClient(
     fun stopDiscovery() {
         udpListenJob?.cancel()
         udpListenJob = null
+        udpProbeJob?.cancel()
+        udpProbeJob = null
+        subnetScanJob?.cancel()
+        subnetScanJob = null
         discListener?.let { runCatching { nsdManager?.stopServiceDiscovery(it) } }
         discListener = null
         runCatching { multicastLock?.release() }

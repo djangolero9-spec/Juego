@@ -37,6 +37,7 @@ class LanHostServer(
     private var serverSocket: ServerSocket? = null
     private var acceptJob: Job? = null
     private var beaconJob: Job? = null
+    private var probeListenJob: Job? = null
     private var keepaliveJob: Job? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private val clients = ConcurrentHashMap<String, ClientConn>()
@@ -69,6 +70,7 @@ class LanHostServer(
                 isRunning = true
                 registerNsd(roomName, boundPort)
                 startUdpBeacon(roomName, boundPort)
+                startUdpProbeResponder(roomName, boundPort)
                 startKeepalive()
                 while (isRunning && !sock.isClosed) {
                     val client = try { sock.accept() } catch (_: Exception) { break }
@@ -113,6 +115,40 @@ class LanHostServer(
                         }
                     }
                     delay(1600L)
+                }
+            }
+            runCatching { udp?.close() }
+        }
+    }
+
+    private fun startUdpProbeResponder(roomName: String, port: Int) {
+        probeListenJob?.cancel()
+        probeListenJob = scope.launch {
+            var udp: DatagramSocket? = null
+            runCatching {
+                udp = DatagramSocket(null).apply {
+                    reuseAddress = true
+                    broadcast = true
+                    bind(InetSocketAddress(LanProtocol.DISCOVERY_UDP_PORT))
+                    soTimeout = 2000
+                }
+                val buf = ByteArray(256)
+                while (isActive && isRunning) {
+                    val pkt = DatagramPacket(buf, buf.size)
+                    val got = runCatching { udp?.receive(pkt); true }.getOrDefault(false)
+                    if (got && pkt.length > 0) {
+                        val msg = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
+                        if (msg.startsWith(LanProtocol.PROBE_PREFIX)) {
+                            val ip = LanProtocol.getLocalIpv4Address().also { localIp = it }
+                            val reply = LanProtocol.encodeBeacon(roomName, ip, port).toByteArray(Charsets.UTF_8)
+                            runCatching {
+                                udp?.send(DatagramPacket(reply, reply.size, pkt.address, pkt.port))
+                            }
+                            runCatching {
+                                udp?.send(DatagramPacket(reply, reply.size, pkt.address, LanProtocol.DISCOVERY_UDP_PORT))
+                            }
+                        }
+                    }
                 }
             }
             runCatching { udp?.close() }
@@ -243,6 +279,7 @@ class LanHostServer(
     fun stop() {
         isRunning = false
         beaconJob?.cancel()
+        probeListenJob?.cancel()
         keepaliveJob?.cancel()
         acceptJob?.cancel()
         clients.values.forEach { runCatching { it.socket.close() } }

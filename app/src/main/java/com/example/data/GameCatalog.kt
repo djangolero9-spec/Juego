@@ -100,138 +100,64 @@ object GameCatalog {
         ArmorDef("guantes_tacticos", "Guantes Tácticos 86", EquipSlot.GUANTES, "Precisión superior y disparo firme.", baseAtq = 9, baseDef = 6, basePre = 7, minZoneDanger = 3, theme = LootTheme.MILITAR)
     )
 
+    /**
+     * 8 zonas claras y ordenadas (6 dedicadas por recurso + 2 mixtas con equipo).
+     */
     val expeditionZones: List<ExpeditionZoneState> = listOf(
         ExpeditionZoneState(
-            "residencial", "Barrio Residencial", "Equilibrada · Ropa civil",
-            "Casas abandonadas con víveres dispersos, abrigos útiles y mascotas perdidas.",
-            danger = 1, kidnapChancePct = 6, weaponDropPct = 42, armorDropPct = 58,
-            foodWaterWeight = 3, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 2, ammoWeight = 2,
+            "supermercado", "Supermercado Sol-84", "Solo Comida y Agua",
+            "Pasillos y cámaras frías dedicados exclusivamente a víveres y agua limpia.",
+            danger = 1, kidnapChancePct = 5, weaponDropPct = 0, armorDropPct = 0,
+            foodWaterWeight = 10, medWeight = 0, stressItemWeight = 0, energyScrapWeight = 0, ammoWeight = 0,
             lootTheme = LootTheme.CIVIL
         ),
         ExpeditionZoneState(
-            "tienda_ropa", "Tienda de Ropa Galería 86", "ALTA Ropa Civil (5 espacios)",
-            "Percheros volcados con chaquetas, gorras, pantalones cargo, botas y guantes de cuero.",
-            danger = 1, kidnapChancePct = 7, weaponDropPct = 28, armorDropPct = 82,
-            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 1,
-            lootTheme = LootTheme.CIVIL
-        ),
-        ExpeditionZoneState(
-            "supermercado", "Supermercado Sol-84", "MUCHA Comida y Agua",
-            "Pasillos oscuros disputados por carroñeros hambrientos; raciones escondidas en cámaras frías.",
-            danger = 1, kidnapChancePct = 8, weaponDropPct = 28, armorDropPct = 42,
-            foodWaterWeight = 8, medWeight = 1, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1,
-            lootTheme = LootTheme.CIVIL
-        ),
-        ExpeditionZoneState(
-            "clinica_dental", "Clínica Dental Sonrisa", "Pastillas de Yodo y Botiquines",
-            "Consultorios pequeños con gasas estériles, frascos de yodo y algún errante encerrado.",
-            danger = 1, kidnapChancePct = 7, weaponDropPct = 26, armorDropPct = 48,
-            foodWaterWeight = 1, medWeight = 4, stressItemWeight = 5, energyScrapWeight = 1, ammoWeight = 1,
+            "hospital", "Hospital Santa Bruma", "Solo Botiquines",
+            "Pabellón de urgencias enfocado en botiquines para cerrar heridas graves.",
+            danger = 2, kidnapChancePct = 10, weaponDropPct = 0, armorDropPct = 0,
+            foodWaterWeight = 0, medWeight = 10, stressItemWeight = 0, energyScrapWeight = 0, ammoWeight = 0,
             lootTheme = LootTheme.MEDICO
         ),
         ExpeditionZoneState(
-            "tienda_mascotas", "Tienda de Mascotas Patitas-86", "Alimento de Mascota y Víveres",
-            "Jaulas abiertas, sacos de croquetas sellados, correas tácticas y mascotas asustadas entre estantes.",
-            danger = 1, kidnapChancePct = 7, weaponDropPct = 26, armorDropPct = 46,
-            foodWaterWeight = 3, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 1,
+            "farmacia", "Farmacia El Faro", "Solo Yodo y Antibióticos",
+            "Estanterías médicas dedicadas a pastillas de yodo antirradiación y antibióticos.",
+            danger = 2, kidnapChancePct = 9, weaponDropPct = 0, armorDropPct = 0,
+            foodWaterWeight = 0, medWeight = 5, stressItemWeight = 10, energyScrapWeight = 0, ammoWeight = 0,
+            lootTheme = LootTheme.MEDICO
+        ),
+        ExpeditionZoneState(
+            "tienda_mascotas", "Tienda de Mascotas Patitas-86", "Solo Alimento de Mascota",
+            "Sacos sellados de croquetas y alta probabilidad de rescatar mascotas perdidas.",
+            danger = 1, kidnapChancePct = 6, weaponDropPct = 0, armorDropPct = 0,
+            foodWaterWeight = 0, medWeight = 0, stressItemWeight = 0, energyScrapWeight = 0, ammoWeight = 0,
             lootTheme = LootTheme.CIVIL
         ),
         ExpeditionZoneState(
-            "farmacia", "Farmacia El Faro", "Botiquines, Yodo y Equipo NBQ",
-            "Estanterías rotas con fármacos valiosos bajo cristales y charcos infectados.",
-            danger = 2, kidnapChancePct = 10, weaponDropPct = 30, armorDropPct = 52,
-            foodWaterWeight = 1, medWeight = 7, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 1,
-            lootTheme = LootTheme.MEDICO
-        ),
-        ExpeditionZoneState(
-            "potabilizadora", "Planta Potabilizadora", "Agua Limpia y Chatarra",
-            "Depósitos de cloro y bombas sumergidas donde el eco atrae a caminantes húmedos.",
-            danger = 2, kidnapChancePct = 10, weaponDropPct = 34, armorDropPct = 50,
-            foodWaterWeight = 6, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 5, ammoWeight = 1,
-            lootTheme = LootTheme.INDUSTRIAL
-        ),
-        ExpeditionZoneState(
-            "ferreteria", "Bodega de Ferretería", "Chatarra y Armas Cuerpo a Cuerpo",
-            "Estantes metálicos llenos de palancas, clavos, cascos de obra y láminas para reforzar puertas.",
-            danger = 2, kidnapChancePct = 11, weaponDropPct = 62, armorDropPct = 56,
-            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 7, ammoWeight = 2,
-            lootTheme = LootTheme.INDUSTRIAL
-        ),
-        ExpeditionZoneState(
-            "musica_cine", "Tienda de Casetes y Cine", "Pastillas de Yodo y Reliquias",
-            "Casetes de los 80, proyectores, walkmans y botiquines antirradiación olvidados en la cabina.",
-            danger = 2, kidnapChancePct = 10, weaponDropPct = 32, armorDropPct = 52,
-            foodWaterWeight = 2, medWeight = 1, stressItemWeight = 8, energyScrapWeight = 2, ammoWeight = 1,
-            lootTheme = LootTheme.CIVIL
-        ),
-        ExpeditionZoneState(
-            "metro", "Túnel del Metro 86", "Chatarra, Ropa y Armas",
-            "Vagones descarrilados sin luz donde acechan corredores en absoluta penumbra.",
-            danger = 3, kidnapChancePct = 14, weaponDropPct = 58, armorDropPct = 64,
-            foodWaterWeight = 2, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 5, ammoWeight = 3,
-            lootTheme = LootTheme.SUPERVIVENCIA
-        ),
-        ExpeditionZoneState(
-            "subestacion", "Subestación y Taller", "Chatarra Pesada y Blindaje de Obra",
-            "Piezas metálicas, condensadores y herramientas vigiladas por errantes irradiados.",
-            danger = 3, kidnapChancePct = 14, weaponDropPct = 52, armorDropPct = 64,
-            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 8, ammoWeight = 2,
-            lootTheme = LootTheme.INDUSTRIAL
-        ),
-        ExpeditionZoneState(
-            "tienda_militar", "Tienda Militar Excedentes Bravo", "ALTO Equipo Militar y Armas",
-            "Vitrinas forzadas con cascos tácticos, chalecos Kevlar, pantalones blindados, botas y rifles.",
-            danger = 3, kidnapChancePct = 15, weaponDropPct = 68, armorDropPct = 78,
-            foodWaterWeight = 1, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 3, ammoWeight = 6,
-            lootTheme = LootTheme.MILITAR
-        ),
-        ExpeditionZoneState(
-            "ambulancias", "Depósito de Ambulancias", "Cirugía de Urgencia y Equipo NBQ",
-            "Vehículos volcados con maletines médicos sellados y camillas manchadas de sangre fresca.",
-            danger = 3, kidnapChancePct = 16, weaponDropPct = 38, armorDropPct = 56,
-            foodWaterWeight = 1, medWeight = 8, stressItemWeight = 2, energyScrapWeight = 2, ammoWeight = 2,
-            lootTheme = LootTheme.MEDICO
-        ),
-        ExpeditionZoneState(
-            "hospital", "Hospital Santa Bruma (UCI)", "Antibióticos y Máscaras NBQ",
-            "El origen del brote: pasillos infestados de ácidos donde toda incursión deja cicatrices.",
-            danger = 3, kidnapChancePct = 17, weaponDropPct = 42, armorDropPct = 58,
-            foodWaterWeight = 1, medWeight = 9, stressItemWeight = 2, energyScrapWeight = 1, ammoWeight = 2,
-            lootTheme = LootTheme.MEDICO
-        ),
-        ExpeditionZoneState(
-            "bomberos", "Cuartel de Bomberos N.º 4", "Equipos Ignífugos, Hachas y Chatarra",
-            "Parque de camiones abandonado; las sirenas atascadas atraen rondas constantes.",
-            danger = 4, kidnapChancePct = 18, weaponDropPct = 64, armorDropPct = 72,
-            foodWaterWeight = 1, medWeight = 3, stressItemWeight = 1, energyScrapWeight = 6, ammoWeight = 3,
-            lootTheme = LootTheme.INDUSTRIAL
-        ),
-        ExpeditionZoneState(
-            "torre_radio", "Torre de Radio FM-86", "Chatarra, Pistas y Equipo Táctico",
-            "Azotea batida por estática y bandidos irradiados que controlan los repetidores de onda.",
-            danger = 4, kidnapChancePct = 18, weaponDropPct = 60, armorDropPct = 68,
-            foodWaterWeight = 1, medWeight = 1, stressItemWeight = 3, energyScrapWeight = 6, ammoWeight = 4,
+            "armeria", "Armería El Calibre", "Solo Munición y Armas",
+            "Cajas fuertes y armeros con balas y armas de fuego o cuerpo a cuerpo.",
+            danger = 2, kidnapChancePct = 12, weaponDropPct = 90, armorDropPct = 0,
+            foodWaterWeight = 0, medWeight = 0, stressItemWeight = 0, energyScrapWeight = 0, ammoWeight = 10,
             lootTheme = LootTheme.POLICIAL
         ),
         ExpeditionZoneState(
-            "armeria", "Armería El Calibre", "ALTA Munición Pesada y Rifles",
-            "Cajas fuertes medio forzadas entre trampas caseras de saqueadores.",
-            danger = 4, kidnapChancePct = 20, weaponDropPct = 78, armorDropPct = 64,
-            foodWaterWeight = 0, medWeight = 1, stressItemWeight = 1, energyScrapWeight = 3, ammoWeight = 9,
-            lootTheme = LootTheme.POLICIAL
+            "tienda_ropa", "Tienda de Ropa Galería 86", "Solo Ropa y Chatarra",
+            "Indumentaria para las 5 ranuras (cabeza, torso, pantalón, calzado y guantes) más chatarra.",
+            danger = 1, kidnapChancePct = 7, weaponDropPct = 0, armorDropPct = 92,
+            foodWaterWeight = 0, medWeight = 0, stressItemWeight = 0, energyScrapWeight = 8, ammoWeight = 0,
+            lootTheme = LootTheme.CIVIL
         ),
         ExpeditionZoneState(
-            "comisaria", "Comisaría Distrito 7", "Armas, Munición y Chalecos Policiales",
-            "Asaltantes armados custodian la bóveda de armas y las taquillas tácticas.",
-            danger = 4, kidnapChancePct = 21, weaponDropPct = 76, armorDropPct = 74,
-            foodWaterWeight = 1, medWeight = 2, stressItemWeight = 1, energyScrapWeight = 2, ammoWeight = 7,
-            lootTheme = LootTheme.POLICIAL
+            "residencial", "Barrio Residencial", "Mixta Civil · Poco de Todo",
+            "Un poco de víveres, chatarra, medicinas y ropa o armas civiles equilibradas.",
+            danger = 2, kidnapChancePct = 10, weaponDropPct = 55, armorDropPct = 60,
+            foodWaterWeight = 4, medWeight = 3, stressItemWeight = 3, energyScrapWeight = 5, ammoWeight = 3,
+            lootTheme = LootTheme.CIVIL
         ),
         ExpeditionZoneState(
-            "base_militar", "Base Militar Cero", "Armas Épicas y Blindaje Militar",
-            "Matadero letal con patrullas y minas; contiene la mayor reserva de corazas y rifles militares.",
-            danger = 5, kidnapChancePct = 28, weaponDropPct = 86, armorDropPct = 84,
-            foodWaterWeight = 2, medWeight = 3, stressItemWeight = 1, energyScrapWeight = 4, ammoWeight = 8,
+            "base_militar", "Base Militar Cero", "Mixta Militar · Botín Alto",
+            "Fuerte custodiado por saqueadores y militares con equipo, armas y blindaje superior.",
+            danger = 3, kidnapChancePct = 16, weaponDropPct = 85, armorDropPct = 85,
+            foodWaterWeight = 3, medWeight = 4, stressItemWeight = 4, energyScrapWeight = 6, ammoWeight = 8,
             lootTheme = LootTheme.MILITAR
         )
     )
@@ -420,7 +346,7 @@ object GameCatalog {
         val secOwned = profile.ownedWeapons.firstOrNull { it.weaponId == profile.equippedSecondaryWeaponId }
             ?: profile.ownedWeapons.firstOrNull { it.weaponId != wOwned.weaponId && weaponById(it.weaponId).isMelee }
         val secDef = secOwned?.let { weaponById(it.weaponId) }
-        val pet = profile.ownedPet
+        val pet = profile.effectiveActivePet()
         return SurvivorState(
             id = profile.playerId,
             name = profile.alias.ifBlank { "Superviviente" },

@@ -69,6 +69,9 @@ fun EquipmentScreen(
     onAdoptPet: (String) -> Unit,
     onRejectPet: () -> Unit,
     onUpgradePet: () -> Unit,
+    onSelectActivePet: (String) -> Unit = {},
+    onFusePet: (String) -> Unit = {},
+    initialTab: Int = 0,
     modifier: Modifier = Modifier
 ) {
     val prof = state.profile
@@ -78,7 +81,7 @@ fun EquipmentScreen(
     val unifiedScrap = state.run?.sharedScrap ?: prof.personalScrap
     val availablePetFood = state.run?.petFood ?: 0
 
-    var tab by remember { mutableStateOf(EquipTab.EQUIPO) }
+    var tab by remember(initialTab) { mutableStateOf(EquipTab.entries.getOrElse(initialTab) { EquipTab.EQUIPO }) }
     var selectedSlot by remember { mutableStateOf<EquipSlot?>(null) }
     var petNameDraft by remember(prof.pendingPetOffer?.id) {
         mutableStateOf(prof.pendingPetOffer?.suggestedName.orEmpty())
@@ -674,22 +677,24 @@ fun EquipmentScreen(
                                 }
                             }
 
-                            val pet = prof.ownedPet
+                            val activePet = prof.effectiveActivePet()
+                            val allPets = prof.allPets()
                             item {
-                                if (pet == null) {
+                                if (activePet == null) {
                                     CrtCard {
                                         Icon(Icons.Default.Pets, contentDescription = null, tint = MutedAshText, modifier = Modifier.size(32.dp))
                                         Text("SIN MASCOTA", color = NixieAmber, fontWeight = FontWeight.Bold)
                                         Text(
-                                            "Explora Tienda de Mascotas o Barrio Residencial para encontrar una mascota fiel y conseguir Alimento de Mascota.",
+                                            "Explora Tienda de Mascotas o Barrio Residencial para rescatar mascotas, coleccionarlas y fusionar duplicadas.",
                                             color = MutedAshText,
                                             style = MaterialTheme.typography.bodySmall
                                         )
                                     }
                                 } else {
-                                    val rColor = Color(pet.rarity.hex)
-                                    val foodCost = ProfileProgression.petFoodCostForNextLevel(pet)
-                                    val canTrain = pet.level < 10 && availablePetFood >= foodCost
+                                    val rColor = Color(activePet.rarity.hex)
+                                    val foodCost = ProfileProgression.petFoodCostForNextLevel(activePet)
+                                    val canTrain = activePet.level < 10 && availablePetFood >= foodCost
+                                    val canFuseActive = ProfileProgression.canFusePet(prof, activePet.id)
                                     CrtCard(borderColor = rColor) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -697,14 +702,14 @@ fun EquipmentScreen(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text(pet.customName, color = rColor, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-                                                Text("${pet.species.speciesName} · Nivel ${pet.level}/10", color = ParchmentText, style = MaterialTheme.typography.bodySmall)
+                                                Text("${activePet.customName} (ACTIVA)", color = rColor, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                                                Text("${activePet.species.speciesName} · Nivel ${activePet.level}/10", color = ParchmentText, style = MaterialTheme.typography.bodySmall)
                                             }
-                                            HorizontalBadgePill(pet.rarity.label.uppercase(), rColor)
+                                            HorizontalBadgePill(activePet.rarity.label.uppercase(), rColor)
                                         }
-                                        Text(pet.species.abilityDesc, color = MutedAshText, style = MaterialTheme.typography.bodySmall)
+                                        Text(activePet.species.abilityDesc, color = MutedAshText, style = MaterialTheme.typography.bodySmall)
                                         Text(
-                                            "ATQ+${pet.bonusAtq} · RES+${pet.bonusDef} · RadRes+${pet.bonusAntiStress}Sv · Botín+${pet.bonusLoot}%",
+                                            "ATQ+${activePet.bonusAtq} · RES+${activePet.bonusDef} · RadRes+${activePet.bonusAntiStress}Sv · Botín+${activePet.bonusLoot}%",
                                             color = PhosphorMint,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold
@@ -731,12 +736,74 @@ fun EquipmentScreen(
                                             modifier = Modifier.fillMaxWidth().height(50.dp).testTag("upgrade_pet_button")
                                         ) {
                                             Text(
-                                                if (pet.level >= 10) "NIVEL MÁXIMO (10)"
+                                                if (activePet.level >= 10) "NIVEL MÁXIMO (10)"
                                                 else "ENTRENAR (-$foodCost Alimento de Mascota)",
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 softWrap = false
                                             )
+                                        }
+                                        if (canFuseActive) {
+                                            Button(
+                                                onClick = { onFusePet(activePet.id) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = RadOchre, contentColor = PureInk),
+                                                shape = RoundedCornerShape(10.dp),
+                                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("fuse_active_pet_button")
+                                            ) {
+                                                Text("FUSIONAR DUPLICADA (+Rareza +Nv.1)", fontWeight = FontWeight.Bold, maxLines = 1)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (allPets.size > 1) {
+                                item {
+                                    Text(
+                                        "COLECCIÓN DE MASCOTAS (${allPets.size})",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = RadioCyan,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                                items(allPets, key = { it.id }) { p ->
+                                    val isAct = p.id == activePet?.id
+                                    val pColor = Color(p.rarity.hex)
+                                    val canFuse = ProfileProgression.canFusePet(prof, p.id)
+                                    CrtCard(borderColor = if (isAct) PhosphorMint else pColor.copy(alpha = 0.55f)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(p.customName, color = pColor, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+                                                Text(
+                                                    "${p.species.speciesName} · Nv.${p.level}/10 · ATQ+${p.bonusAtq} RES+${p.bonusDef}",
+                                                    color = MutedAshText,
+                                                    style = MaterialTheme.typography.labelSmall
+                                                )
+                                            }
+                                            HorizontalBadgePill(p.rarity.label.uppercase(), pColor)
+                                        }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(
+                                                onClick = { onSelectActivePet(p.id) },
+                                                enabled = !isAct,
+                                                colors = ButtonDefaults.buttonColors(containerColor = PhosphorMint, contentColor = PureInk),
+                                                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("select_pet_${p.id}")
+                                            ) {
+                                                Text(if (isAct) "ACTIVA" else "ACTIVAR", fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+                                            }
+                                            if (canFuse) {
+                                                Button(
+                                                    onClick = { onFusePet(p.id) },
+                                                    colors = ButtonDefaults.buttonColors(containerColor = RadOchre, contentColor = PureInk),
+                                                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("fuse_pet_${p.id}")
+                                                ) {
+                                                    Text("FUSIONAR", fontWeight = FontWeight.Bold, fontSize = 11.sp, maxLines = 1)
+                                                }
+                                            }
                                         }
                                     }
                                 }

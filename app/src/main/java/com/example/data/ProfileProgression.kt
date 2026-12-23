@@ -54,7 +54,7 @@ object ProfileProgression {
         val maleVidBonus = if (profile.gender == SurvivorGender.HOMBRE) 1 else 0
         val femaleResBonus = if (profile.gender == SurvivorGender.MUJER) 2 else 0
 
-        val pet = profile.ownedPet
+        val pet = profile.effectiveActivePet()
         val maxHp = 105 + (role.baseVid + profile.statVid + maleVidBonus) * 18 + gearVid +
             (if (role == RoleId.BOMBERO) 35 else 0) +
             (if (role == RoleId.VIGILANTE) 20 else 0)
@@ -291,9 +291,20 @@ object ProfileProgression {
         )
     }
 
+    private fun syncPetFields(profile: PlayerProfileState, pets: List<OwnedPet>, activeId: String?): PlayerProfileState {
+        val active = pets.firstOrNull { it.id == activeId } ?: pets.firstOrNull()
+        return profile.copy(
+            ownedPets = pets,
+            activePetId = active?.id,
+            ownedPet = active
+        )
+    }
+
     fun adoptPendingPet(profile: PlayerProfileState, customName: String): PlayerProfileState {
         val offer = profile.pendingPetOffer ?: return profile
+        val newId = "pet_${UUID.randomUUID().toString().take(8)}"
         val pet = OwnedPet(
+            id = newId,
             species = offer.species,
             customName = customName.ifBlank { offer.suggestedName }.take(16),
             rarity = offer.rarity,
@@ -303,26 +314,66 @@ object ProfileProgression {
             bonusAntiStress = offer.bonusAntiStress,
             bonusLoot = offer.bonusLoot
         )
-        return profile.copy(ownedPet = pet, pendingPetOffer = null)
+        val updatedList = profile.allPets() + pet
+        return syncPetFields(profile.copy(pendingPetOffer = null), updatedList, newId)
+    }
+
+    fun selectActivePet(profile: PlayerProfileState, petId: String): Pair<PlayerProfileState, String> {
+        val pets = profile.allPets()
+        val chosen = pets.firstOrNull { it.id == petId } ?: return profile to "Mascota no encontrada."
+        return syncPetFields(profile, pets, chosen.id) to "Mascota activa: ${chosen.customName} (${chosen.species.speciesName})"
+    }
+
+    fun canFusePet(profile: PlayerProfileState, petId: String): Boolean {
+        val pets = profile.allPets()
+        val target = pets.firstOrNull { it.id == petId } ?: return false
+        return pets.any { it.id != target.id && it.species == target.species }
+    }
+
+    /**
+     * Fusiona 2 mascotas de la misma especie: consume la repetida, sube la calidad/rareza
+     * (Común → Poco Común → Rara → Épica → Legendaria) y suma +1 nivel con bonos mejorados.
+     */
+    fun fusePetsOfSameSpecies(profile: PlayerProfileState, targetPetId: String): Pair<PlayerProfileState, String> {
+        val pets = profile.allPets()
+        val target = pets.firstOrNull { it.id == targetPetId } ?: return profile to "Mascota no encontrada."
+        val donor = pets.firstOrNull { it.id != target.id && it.species == target.species }
+            ?: return profile to "Necesitas otra mascota ${target.species.speciesName} para fusionar."
+        val nextRarityOrd = (maxOf(target.rarity.ordinal, donor.rarity.ordinal) + 1)
+            .coerceAtMost(ItemRarity.entries.lastIndex)
+        val nextRarity = ItemRarity.entries[nextRarityOrd]
+        val nextLevel = (target.level + 1).coerceAtMost(10)
+        val fused = target.copy(
+            rarity = nextRarity,
+            level = nextLevel,
+            bonusAtq = maxOf(target.bonusAtq, donor.bonusAtq) + 3,
+            bonusDef = maxOf(target.bonusDef, donor.bonusDef) + 3,
+            bonusAntiStress = maxOf(target.bonusAntiStress, donor.bonusAntiStress) + 4,
+            bonusLoot = maxOf(target.bonusLoot, donor.bonusLoot) + 3
+        )
+        val nextList = pets.filterNot { it.id == donor.id }.map { if (it.id == target.id) fused else it }
+        val activeId = if (profile.activePetId == donor.id) fused.id else (profile.activePetId ?: fused.id)
+        return syncPetFields(profile, nextList, activeId) to "¡Fusión! ${fused.customName} subió a ${nextRarity.label} Nv.${fused.level}."
     }
 
     fun rejectPendingPet(profile: PlayerProfileState, currentNight: Int): PlayerProfileState {
-        // Long cooldown before another pet appears again with new odds!
         return profile.copy(
             pendingPetOffer = null,
-            nextPetOfferNight = currentNight + 5
+            nextPetOfferNight = currentNight + 3
         )
     }
 
     fun renamePet(profile: PlayerProfileState, name: String): PlayerProfileState {
-        val pet = profile.ownedPet ?: return profile
-        return profile.copy(ownedPet = pet.copy(customName = name.take(16).ifBlank { pet.species.defaultName }))
+        val active = profile.effectiveActivePet() ?: return profile
+        val updated = active.copy(customName = name.take(16).ifBlank { active.species.defaultName })
+        val nextList = profile.allPets().map { if (it.id == active.id) updated else it }
+        return syncPetFields(profile, nextList, updated.id)
     }
 
     fun petFoodCostForNextLevel(pet: OwnedPet): Int = 1 + (pet.level / 2)
 
     fun upgradePetWithFood(profile: PlayerProfileState, availableFood: Int): Triple<PlayerProfileState, Int, String> {
-        val pet = profile.ownedPet ?: return Triple(profile, 0, "Aún no tienes mascota.")
+        val pet = profile.effectiveActivePet() ?: return Triple(profile, 0, "Aún no tienes mascota.")
         if (pet.level >= 10) return Triple(profile, 0, "${pet.customName} ya está al nivel máximo (10).")
         val cost = petFoodCostForNextLevel(pet)
         if (availableFood < cost) return Triple(profile, 0, "Necesitas $cost Alimento de Mascota (explora Tienda de Mascotas).")
@@ -333,11 +384,12 @@ object ProfileProgression {
             bonusAntiStress = pet.bonusAntiStress + 3,
             bonusLoot = pet.bonusLoot + 2
         )
-        return Triple(profile.copy(ownedPet = next), cost, "¡${next.customName} subió a nivel ${next.level} (-$cost Alimento)!")
+        val nextList = profile.allPets().map { if (it.id == pet.id) next else it }
+        return Triple(syncPetFields(profile, nextList, next.id), cost, "¡${next.customName} subió a nivel ${next.level} (-$cost Alimento)!")
     }
 
     fun upgradePet(profile: PlayerProfileState): Pair<PlayerProfileState, String> {
-        val pet = profile.ownedPet ?: return profile to "Aún no tienes mascota."
+        val pet = profile.effectiveActivePet() ?: return profile to "Aún no tienes mascota."
         if (pet.level >= 10) return profile to "${pet.customName} ya está al nivel máximo (10)."
         val cost = pet.level * 28
         if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra."
@@ -348,9 +400,7 @@ object ProfileProgression {
             bonusAntiStress = pet.bonusAntiStress + 2,
             bonusLoot = pet.bonusLoot + 2
         )
-        return profile.copy(
-            personalScrap = profile.personalScrap - cost,
-            ownedPet = next
-        ) to "¡${next.customName} subió a nivel ${next.level}!"
+        val nextList = profile.allPets().map { if (it.id == pet.id) next else it }
+        return syncPetFields(profile.copy(personalScrap = profile.personalScrap - cost), nextList, next.id) to "¡${next.customName} subió a nivel ${next.level}!"
     }
 }

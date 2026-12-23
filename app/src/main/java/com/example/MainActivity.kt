@@ -58,9 +58,9 @@ private fun FrecuenciaCeroApp(
         }
     }
 
-    val openEquipmentFrom: (AppScreen) -> Unit = { from ->
+    val openEquipmentFrom: (AppScreen, Int) -> Unit = { from, tab ->
         previousBeforeEquipment = from
-        vm.navigate(AppScreen.EQUIPMENT)
+        vm.openEquipment(tab)
     }
 
     Surface(color = CrtVoid, modifier = Modifier.fillMaxSize()) {
@@ -74,7 +74,7 @@ private fun FrecuenciaCeroApp(
                     onHostWifi = vm::openHostLobby,
                     onJoinWifi = vm::openJoinLobby,
                     onReconnectWifi = vm::reconnectLastLan,
-                    onOpenEquipment = { openEquipmentFrom(AppScreen.TITLE) },
+                    onOpenEquipment = { openEquipmentFrom(AppScreen.TITLE, 0) },
                     onOpenOptions = vm::openOptions,
                     onCloseOptions = vm::closeOptions,
                     onOpenCreateProfile = vm::openCreateProfileDialog,
@@ -103,7 +103,10 @@ private fun FrecuenciaCeroApp(
                         onRecycleArmor = vm::recycleArmor,
                         onAdoptPet = vm::adoptPet,
                         onRejectPet = vm::rejectPet,
-                        onUpgradePet = vm::upgradePet
+                        onUpgradePet = vm::upgradePet,
+                        onSelectActivePet = vm::selectActivePet,
+                        onFusePet = vm::fusePet,
+                        initialTab = state.equipmentInitialTab
                     )
                 }
 
@@ -158,8 +161,10 @@ private fun FrecuenciaCeroApp(
                         onInviteGroupExpedition = vm::inviteGroupExpedition,
                         onEndTurn = vm::endTurn,
                         onCombatAction = vm::takeCombatAction,
+                        onRetreatExpedition = vm::retreatExpedition,
                         onSurrender = vm::surrenderCampaign,
-                        onOpenEquipment = { openEquipmentFrom(AppScreen.CONSOLE_GAME) },
+                        onOpenEquipment = { openEquipmentFrom(AppScreen.CONSOLE_GAME, 0) },
+                        onOpenPets = { openEquipmentFrom(AppScreen.CONSOLE_GAME, 2) },
                         onExitToTitle = {
                             vm.leaveAllMultiplayer()
                             vm.navigate(AppScreen.TITLE)
@@ -177,7 +182,7 @@ private fun FrecuenciaCeroApp(
                     }
                     GameOverScreen(
                         state = state,
-                        onOpenEquipment = { openEquipmentFrom(AppScreen.GAME_OVER) },
+                        onOpenEquipment = { openEquipmentFrom(AppScreen.GAME_OVER, 0) },
                         onRestartNight1 = { vm.startSoloRun() },
                         onReturnTitle = {
                             vm.leaveLan()

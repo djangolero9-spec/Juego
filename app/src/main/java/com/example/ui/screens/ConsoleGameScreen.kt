@@ -55,8 +55,10 @@ fun ConsoleGameScreen(
     onInviteGroupExpedition: (String, Int) -> Unit,
     onEndTurn: () -> Unit,
     onCombatAction: (NightAction) -> Unit,
+    onRetreatExpedition: () -> Unit = {},
     onSurrender: () -> Unit,
     onOpenEquipment: () -> Unit,
+    onOpenPets: () -> Unit = {},
     onExitToTitle: () -> Unit,
     onDismissError: () -> Unit,
     onToggleSound: () -> Unit,
@@ -379,7 +381,8 @@ fun ConsoleGameScreen(
                                         me = me,
                                         isExpedition = isExpeditionActive,
                                         isMyTurn = canActInCombat,
-                                        onCombatAction = onCombatAction
+                                        onCombatAction = onCombatAction,
+                                        onRetreatExpedition = onRetreatExpedition
                                     )
                                 }
                             } else if (state.openPanel != FloatingPanel.NONE) {
@@ -500,15 +503,15 @@ fun ConsoleGameScreen(
                                     item(key = "monopoly_card") {
                                         CrtCard(borderColor = if (ev != null) RadioCyan else PhosphorMint) {
                                             if (ev == null) {
-                                                Text("CARTA DEL DÍA", style = MaterialTheme.typography.labelSmall, color = PhosphorMint, fontWeight = FontWeight.Bold)
+                                                Text("CARTA DEL DÍA · MONOPOLY", style = MaterialTheme.typography.labelSmall, color = PhosphorMint, fontWeight = FontWeight.Bold)
                                                 Text(
-                                                    "Roba una carta rápida de evento (positiva, negativa o decisión).",
+                                                    "Roba una carta de evento (+2,400 combinaciones): buena o mala, individual o grupal.",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MutedAshText
                                                 )
                                                 Button(
                                                     onClick = onRequestAiEvent,
-                                                    enabled = !state.isAiLoading && !state.isAnyClient,
+                                                    enabled = !state.isAiLoading && isMyTurn,
                                                     colors = ButtonDefaults.buttonColors(containerColor = PhosphorMint, contentColor = PureInk),
                                                     shape = RoundedCornerShape(10.dp),
                                                     modifier = Modifier.fillMaxWidth().height(50.dp).testTag("request_daily_event_button")
@@ -566,7 +569,7 @@ fun ConsoleGameScreen(
                                     item(key = "launcher_grid") {
                                         CrtCard(borderColor = CrtBorder) {
                                             Text(
-                                                if (run.mainActionTaken) "ACCIÓN COMPLETADA · CIERRA TU TURNO" else "ELIGE UNA MENÚ DEL DÍA",
+                                                if (run.mainActionTaken) "ACCIÓN COMPLETADA · CIERRA TU TURNO" else "ELIGE UN MENÚ DEL DÍA",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = if (run.mainActionTaken) PhosphorMint else NixieAmber,
                                                 fontWeight = FontWeight.Bold
@@ -574,7 +577,7 @@ fun ConsoleGameScreen(
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 LauncherTile(
                                                     title = "Explorar",
-                                                    subtitle = "Nv.1–5 · 19 zonas",
+                                                    subtitle = "Nv.1–3 · 8 zonas",
                                                     icon = Icons.Default.Explore,
                                                     accent = NixieAmber,
                                                     enabled = canTakeMainAction,
@@ -609,6 +612,26 @@ fun ConsoleGameScreen(
                                                     enabled = true,
                                                     onClick = { onOpenPanel(FloatingPanel.ACTIONS) },
                                                     modifier = Modifier.weight(1f).testTag("open_panel_actions")
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                LauncherTile(
+                                                    title = "Equipamiento",
+                                                    subtitle = "Armas y armaduras",
+                                                    icon = Icons.Default.Checkroom,
+                                                    accent = RadOchre,
+                                                    enabled = true,
+                                                    onClick = onOpenEquipment,
+                                                    modifier = Modifier.weight(1f).testTag("open_panel_equipment")
+                                                )
+                                                LauncherTile(
+                                                    title = "Mascota",
+                                                    subtitle = "Cambiar y fusionar",
+                                                    icon = Icons.Default.Pets,
+                                                    accent = NeonCoral,
+                                                    enabled = true,
+                                                    onClick = onOpenPets,
+                                                    modifier = Modifier.weight(1f).testTag("open_panel_pets")
                                                 )
                                             }
 

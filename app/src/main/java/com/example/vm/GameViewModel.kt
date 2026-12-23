@@ -49,6 +49,7 @@ data class GameUiState(
     val dayStage: DayStage = DayStage.SITUACION,
     val selectedExploreTier: Int = 1,
     val exploreTierPicked: Boolean = false,
+    val equipmentInitialTab: Int = 0,
     val netMode: NetMode = NetMode.SOLO,
     val activeProfileSlot: Int = 1,
     val profileSlots: List<ProfileSlotItem> = emptyList(),
@@ -364,7 +365,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectExploreTier(tier: Int) {
         audio.playSfx(SfxType.CLICK)
-        _uiState.update { it.copy(selectedExploreTier = tier.coerceIn(1, 5), exploreTierPicked = true) }
+        _uiState.update { it.copy(selectedExploreTier = tier.coerceIn(1, 3), exploreTierPicked = true) }
     }
 
     fun resetExploreTierPick() {
@@ -374,6 +375,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setDayStage(stage: DayStage) {
         _uiState.update { it.copy(dayStage = stage) }
+    }
+
+    fun openEquipment(tabIndex: Int = 0) {
+        audio.playSfx(SfxType.CLICK)
+        _uiState.update {
+            it.copy(
+                equipmentInitialTab = tabIndex.coerceIn(0, 2),
+                screen = AppScreen.EQUIPMENT,
+                openPanel = FloatingPanel.NONE,
+                errorBanner = null
+            )
+        }
     }
 
     fun navigate(screen: AppScreen) {
@@ -631,6 +644,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(toast = msg) }
     }
 
+    fun selectActivePet(petId: String) {
+        val (u, msg) = ProfileProgression.selectActivePet(_uiState.value.profile, petId)
+        audio.playSfx(SfxType.PET_BARK)
+        saveAndSyncProfile(u)
+        _uiState.update { it.copy(toast = msg) }
+    }
+
+    fun fusePet(petId: String) {
+        val (u, msg) = ProfileProgression.fusePetsOfSameSpecies(_uiState.value.profile, petId)
+        audio.playSfx(SfxType.LEVEL_UP)
+        saveAndSyncProfile(u)
+        _uiState.update { it.copy(toast = msg) }
+    }
+
     private fun updateProfile(transform: (PlayerProfileState) -> PlayerProfileState) {
         saveAndSyncProfile(transform(_uiState.value.profile))
     }
@@ -832,7 +859,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val computed = ProfileProgression.computeStats(prof)
         val wOwned = prof.ownedWeapons.firstOrNull { it.weaponId == prof.equippedWeaponId } ?: prof.ownedWeapons.first()
         val wDef = GameCatalog.weaponById(wOwned.weaponId)
-        val pet = prof.ownedPet
+        val pet = prof.effectiveActivePet()
         return LanJoinPayload(
             playerId = prof.playerId, name = prof.alias, gender = prof.gender, roleId = prof.roleId,
             level = prof.level, maxHp = computed.maxHp, attack = computed.attack, defense = computed.defense,
@@ -931,10 +958,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 commitRun(res.run)
             }
             LanProtocol.PKT_DAY_EVENT_CHOICE -> commitRun(ConsoleTurnEngine.applyDayEventChoiceWithResult(run, pkt.payloadJson).run)
+            LanProtocol.PKT_REQUEST_DAY_EVENT -> {
+                val actor = run.currentTurnSurvivor() ?: run.survivors.firstOrNull { it.id == playerId } ?: return
+                val generated = LocalEventDeck.generateEvent(run, actor)
+                val updatedKeys = (run.recentEventKeys + generated.coreKey).takeLast(150)
+                commitRun(run.copy(dayEvent = generated.event, recentEventKeys = updatedKeys, dayStage = DayStage.SITUACION))
+            }
+            LanProtocol.PKT_EXPEDITION_RETREAT -> {
+                commitRun(ConsoleTurnEngine.retreatFromExpedition(run, playerId))
+            }
             LanProtocol.PKT_END_TURN -> commitRun(ConsoleTurnEngine.advanceDayTurn(run))
             LanProtocol.PKT_NIGHT_ACTION -> runCatching { NightAction.valueOf(pkt.payloadJson) }.getOrNull()?.let {
                 val res = if (run.expeditionCombat.active) {
-                    ConsoleTurnEngine.takeExpeditionAction(run, playerId, it)
+                    ConsoleTurnEngine.takeExpeditionAction(run, playerId, it, hasPetAlready = false)
                 } else {
                     ConsoleTurnEngine.takeNightAction(run, playerId, it)
                 }
@@ -1102,7 +1138,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val s = _uiState.value
         val run = s.run ?: return
         if (!checkStage2ActionAllowed(run)) return
-        val safeTier = tier.coerceIn(1, 5)
+        val safeTier = tier.coerceIn(1, 3)
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_EXPLORE_SOLO, "$zoneId|$safeTier")
             closeFloatingPanel()
@@ -1124,7 +1160,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val s = _uiState.value
         val run = s.run ?: return
         if (!checkStage2ActionAllowed(run)) return
-        val safeTier = tier.coerceIn(1, 5)
+        val safeTier = tier.coerceIn(1, 3)
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_EXPLORE_GROUP, "$zoneId|$safeTier")
             closeFloatingPanel()
@@ -1150,12 +1186,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val run = s.run ?: return
         val actor = run.currentTurnSurvivor() ?: return
         if (s.isAnyClient) {
-            _uiState.update { it.copy(toast = "Esperando la carta del anfitrión.") }
+            audio.playSfx(SfxType.CARD_FLIP)
+            sendClientAction(LanProtocol.PKT_REQUEST_DAY_EVENT)
             return
         }
         audio.playSfx(SfxType.CARD_FLIP)
         val generated = LocalEventDeck.generateEvent(run, actor)
-        val updatedKeys = (run.recentEventKeys + generated.coreKey).takeLast(32)
+        val updatedKeys = (run.recentEventKeys + generated.coreKey).takeLast(150)
         commitRun(run.copy(dayEvent = generated.event, recentEventKeys = updatedKeys, dayStage = DayStage.SITUACION))
     }
 
@@ -1218,10 +1255,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             action = action,
             profileLuck = prof.statSue,
             allowPetOfferNight = prof.nextPetOfferNight,
-            hasPetAlready = prof.ownedPet != null || prof.pendingPetOffer != null
+            hasPetAlready = false
         )
         applyLootToHostIfApplicable(res.lootOutcome, res.run.nightNumber)
         commitRun(res.run)
+    }
+
+    fun retreatExpedition() {
+        val s = _uiState.value
+        val run = s.run ?: return
+        if (!run.expeditionCombat.active) return
+        if (s.isAnyClient) {
+            sendClientAction(LanProtocol.PKT_EXPEDITION_RETREAT)
+            return
+        }
+        audio.playSfx(SfxType.CLICK)
+        commitRun(ConsoleTurnEngine.retreatFromExpedition(run, myId()))
     }
 
     fun takeNightAction(action: NightAction) {
@@ -1289,9 +1338,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             val (next, msg) = ProfileProgression.addLootedArmor(prof, loot.armorId, loot.armorRarity)
             prof = next; changed = true; messages.add(msg)
         }
-        if (loot.foundPetOffer != null && prof.ownedPet == null && prof.pendingPetOffer == null) {
+        if (loot.foundPetOffer != null && prof.pendingPetOffer == null) {
             prof = prof.copy(pendingPetOffer = loot.foundPetOffer); changed = true
-            messages.add("¡Encontraste una mascota (${loot.foundPetOffer.rarity.label})! Revisa Ficha.")
+            messages.add("¡Encontraste una mascota (${loot.foundPetOffer.species.speciesName} · ${loot.foundPetOffer.rarity.label})! Revisa Mascotas.")
         }
         if (loot.xpGain > 0 || loot.personalScrapGain > 0 || loot.rescuedCount > 0) {
             val (lvl, didLvl) = ProfileProgression.awardXp(prof, loot.xpGain)

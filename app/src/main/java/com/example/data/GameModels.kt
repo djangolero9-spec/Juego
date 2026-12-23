@@ -387,7 +387,8 @@ data class OwnedPet(
     val bonusAtq: Int,
     val bonusDef: Int,
     val bonusAntiStress: Int,
-    val bonusLoot: Int
+    val bonusLoot: Int,
+    val id: String = ""
 )
 
 @JsonClass(generateAdapter = true)
@@ -439,8 +440,10 @@ data class PlayerProfileState(
         OwnedArmor("tenis_viejos", EquipSlot.CALZADO, ItemRarity.COMUN),
         OwnedArmor("guantes_tela", EquipSlot.GUANTES, ItemRarity.COMUN)
     ),
-    // EVERYONE starts WITHOUT a pet!
+    // EVERYONE starts WITHOUT a pet! Multiple pets supported with same-species fusion.
     val ownedPet: OwnedPet? = null,
+    val ownedPets: List<OwnedPet> = emptyList(),
+    val activePetId: String? = null,
     val pendingPetOffer: PendingPetOffer? = null,
     val nextPetOfferNight: Int = 1,
     val personalScrap: Int = 30,
@@ -453,6 +456,15 @@ data class PlayerProfileState(
     val unlockedTapes: List<Int> = listOf(1)
 ) {
     fun xpForNextLevel(): Int = 100 + (level - 1) * 65 + ((level - 1) * (level - 1)) * 2
+    fun allPets(): List<OwnedPet> = when {
+        ownedPets.isNotEmpty() -> ownedPets
+        ownedPet != null -> listOf(ownedPet.copy(id = ownedPet.id.ifBlank { "pet_legacy_1" }))
+        else -> emptyList()
+    }
+    fun effectiveActivePet(): OwnedPet? {
+        val list = allPets()
+        return list.firstOrNull { it.id.isNotBlank() && it.id == activePetId } ?: ownedPet ?: list.firstOrNull()
+    }
 }
 
 @JsonClass(generateAdapter = true)
@@ -610,6 +622,9 @@ data class NightCombatState(
     val runnersRemaining: Int = 0,
     val shamblersRemaining: Int = 0,
     val specialistsRemaining: Int = 0,
+    val runnersDistance: Int = 300,
+    val specialistsDistance: Int = 300,
+    val shamblersDistance: Int = 300,
     val breachPressure: Int = 0,
     val hordeSector: String = "Calle Superior",
     val hordeDmgPerStrike: Int = 8,
@@ -622,7 +637,16 @@ data class NightCombatState(
     val killsThisNight: Int = 0,
     val bitesThisNight: Int = 0,
     val distanceMeters: Int = 300
-)
+) {
+    fun closestEnemyDistance(): Int {
+        val list = buildList {
+            if (runnersRemaining > 0) add(runnersDistance)
+            if (specialistsRemaining > 0) add(specialistsDistance)
+            if (shamblersRemaining > 0) add(shamblersDistance)
+        }
+        return list.minOrNull() ?: distanceMeters
+    }
+}
 
 @JsonClass(generateAdapter = true)
 data class ExpeditionCombatState(
@@ -637,13 +661,26 @@ data class ExpeditionCombatState(
     val runnersRemaining: Int = 0,
     val shamblersRemaining: Int = 0,
     val specialistsRemaining: Int = 0,
+    val runnersDistance: Int = 240,
+    val specialistsDistance: Int = 240,
+    val shamblersDistance: Int = 240,
+    val specialistLabel: String = "Irradiados",
     val distanceMeters: Int = 240,
     val roundNumber: Int = 1,
     val turnInTeamIndex: Int = 0,
     val killsThisExp: Int = 0,
     val ammoSpent: Int = 0,
     val radiationGained: Int = 0
-)
+) {
+    fun closestEnemyDistance(): Int {
+        val list = buildList {
+            if (runnersRemaining > 0) add(runnersDistance)
+            if (specialistsRemaining > 0) add(specialistsDistance)
+            if (shamblersRemaining > 0) add(shamblersDistance)
+        }
+        return list.minOrNull() ?: distanceMeters
+    }
+}
 
 @JsonClass(generateAdapter = true)
 data class RunSnapshot(
