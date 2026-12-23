@@ -94,7 +94,7 @@ fun ApocalypsePrologueOverlay(
             }
             HorizontalDivider(color = CrtBorder)
             Text(
-                "• 4 sobrevivientes encerrados · 10 zonas externas × 5 niveles de riesgo · Afinidad o sabotaje en cada decisión.",
+                "• 4 sobrevivientes encerrados · 12 clases únicas · 16 zonas externas × 5 niveles de riesgo · Heridas progresivas y crónicas nocturnas.",
                 style = MaterialTheme.typography.labelSmall,
                 color = PhosphorMint
             )
@@ -151,7 +151,7 @@ fun LiveSurvivorStatsStrip(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${me.name} [${me.roleId.shortCode}] · ${me.medicalStatus.label}",
+                    text = "${me.name} (${me.gender.label.take(1)}) [${me.roleId.shortCode}] · ${me.medicalStatus.label}",
                     style = MaterialTheme.typography.labelSmall,
                     color = medColor,
                     fontWeight = FontWeight.Bold,
@@ -166,6 +166,27 @@ fun LiveSurvivorStatsStrip(
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
+            }
+            if (me.medicalStatus != MedicalStatus.SANO) {
+                val medNeeded = if (me.medicalStatus.needsAntibiotico()) "Antibiótico" else "Botiquín"
+                val sevTag = if (me.woundSeverityTurns > 0) " (agravamiento Nv.${me.woundSeverityTurns + 1})" else ""
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = NeonCoralContainer.copy(alpha = 0.72f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, NeonCoral.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                ) {
+                    Text(
+                        text = "⚠ ${me.medicalStatus.label}$sevTag — Empeora cada turno sin $medNeeded.",
+                        color = NeonCoral,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
+                    )
+                }
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -629,6 +650,15 @@ fun TacticalNightDeck(
             max = if (nc.bossActive) nc.bossMaxHp else nc.hordeInitial,
             fillColor = NeonCoral
         )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            MiniStatPill("Corredores", "${nc.runnersRemaining}", NeonCoral, Modifier.weight(1f))
+            MiniStatPill("Caminantes", "${nc.shamblersRemaining}", NixieAmber, Modifier.weight(1f))
+            MiniStatPill("Ácidos", "${nc.specialistsRemaining}", PhosphorMint, Modifier.weight(1f))
+            MiniStatPill("Brecha", "${nc.breachPressure}%", RadioCyan, Modifier.weight(1f))
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             NightActionButton(

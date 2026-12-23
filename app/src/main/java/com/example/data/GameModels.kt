@@ -110,7 +110,67 @@ enum class RoleId(
         "Si sobrevivo, me quedo con el mejor equipo.",
         "¡Sorpresa explosiva, perros!",
         "¡Esto no estaba en el trato!"
+    ),
+    QUIMICO(
+        "Químico Clínico", "QUI", "revolver_38",
+        "Suero Estabilizador", "Neutraliza toxinas, frena infecciones leves y cura +35 HP al grupo.", 4,
+        "+35% potencia médica y alta resistencia a lluvia ácida o esporas.",
+        3, 2, 3, 4, 3, 4, 0xFF7BFFB2L,
+        "Esta cepa muta más rápido de lo que decían en la radio.",
+        "¡Ampolla rota, respiren hondo y sigan disparando!",
+        "¡El ácido me quemó el antebrazo!"
+    ),
+    VIGILANTE(
+        "Vigilante Nocturno", "VIG", "escopeta_recortada",
+        "Ráfaga de Barrido", "Barrido pesado en la brecha que frena a los corredores y repara +35 barricada.", 3,
+        "+25% aguante en defensa nocturna y menor pérdida de barricada.",
+        4, 4, 5, 3, 3, 2, 0xFF8CA8FFL,
+        "Las llaves del perímetro siguen en mi cinturón. Nadie pasa.",
+        "¡Línea despejada en el portón, no cedan un metro!",
+        "¡Golpearon el portón con demasiada fuerza!"
     )
+}
+
+enum class SurvivorGender(
+    val label: String,
+    val pronoun: String,
+    val articleIndef: String,
+    val companionWord: String
+) {
+    HOMBRE("Hombre", "él", "un", "compañero"),
+    MUJER("Mujer", "ella", "una", "compañera")
+}
+
+fun inflectSpanish(
+    template: String,
+    actorGender: SurvivorGender,
+    mateGender: SurvivorGender = SurvivorGender.HOMBRE
+): String {
+    val aMale = actorGender == SurvivorGender.HOMBRE
+    val mMale = mateGender == SurvivorGender.HOMBRE
+    return template
+        .replace("{OA}", if (aMale) "o" else "a")
+        .replace("{EL_ELLA}", if (aMale) "él" else "ella")
+        .replace("{UN_UNA}", if (aMale) "un" else "una")
+        .replace("{DEL_DE_LA}", if (aMale) "del" else "de la")
+        .replace("{AL_A_LA}", if (aMale) "al" else "a la")
+        .replace("{COMPANERO}", if (aMale) "compañero" else "compañera")
+        .replace("{COMPANERO_CAP}", if (aMale) "Compañero" else "Compañera")
+        .replace("{HERIDO_A}", if (aMale) "herido" else "herida")
+        .replace("{CANSADO_A}", if (aMale) "cansado" else "cansada")
+        .replace("{SECUESTRADO_A}", if (aMale) "secuestrado" else "secuestrada")
+        .replace("{INFECTADO_A}", if (aMale) "infectado" else "infectada")
+        .replace("{LISTO_A}", if (aMale) "listo" else "lista")
+        .replace("{SOLO_A}", if (aMale) "solo" else "sola")
+        .replace("{MATE_OA}", if (mMale) "o" else "a")
+        .replace("{MATE_EL_ELLA}", if (mMale) "él" else "ella")
+        .replace("{MATE_UN_UNA}", if (mMale) "un" else "una")
+        .replace("{MATE_DEL_DE_LA}", if (mMale) "del" else "de la")
+        .replace("{MATE_AL_A_LA}", if (mMale) "al" else "a la")
+        .replace("{MATE_COMPANERO}", if (mMale) "compañero" else "compañera")
+        .replace("{MATE_HERIDO_A}", if (mMale) "herido" else "herida")
+        .replace("{MATE_CANSADO_A}", if (mMale) "cansado" else "cansada")
+        .replace("{MATE_LISTO_A}", if (mMale) "listo" else "lista")
 }
 
 enum class ItemRarity(val label: String, val hex: Long, val powerMult: Float, val starBonus: Float) {
@@ -163,11 +223,19 @@ enum class WeatherType(val label: String, val enemyDmgMult: Float, val stressPen
     TORMENTA_RAD("Tormenta Radiactiva", 1.24f, 12, 8)
 }
 
-enum class MedicalStatus(val label: String, val hex: Long) {
-    SANO("Sano", 0xFF4EF0A8L),
-    HERIDO("Herido", 0xFFE8C547L),
-    ENFERMO("Enfermo", 0xFFFFB347L),
-    INFECCION("Infección", 0xFFFF5E7EL)
+enum class MedicalStatus(val label: String, val hex: Long, val treatmentHint: String) {
+    SANO("Sano", 0xFF4EF0A8L, ""),
+    SANGRADO("Sangrado", 0xFFFF7A59L, "Requiere Botiquín: pierde salud cada turno."),
+    TRAUMA("Trauma", 0xFFFFB347L, "Requiere Botiquín: reduce ataque y eleva estrés."),
+    FRACTURA("Fractura", 0xFFE8C547L, "Requiere Botiquín: reduce defensa y evasión."),
+    HERIDO("Herido", 0xFFE8C547L, "Requiere Botiquín."),
+    ENFERMO("Enfermo", 0xFFFF9E44L, "Requiere Antibiótico: empeora el desgaste."),
+    INFECCION("Infección", 0xFFFF5E7EL, "Mordida activa: requiere Antibiótico urgente.");
+
+    fun isPhysicalWound(): Boolean = this == SANGRADO || this == TRAUMA || this == FRACTURA || this == HERIDO
+    fun isToxicCondition(): Boolean = this == INFECCION || this == ENFERMO
+    fun needsBotiquin(): Boolean = isPhysicalWound()
+    fun needsAntibiotico(): Boolean = isToxicCondition()
 }
 
 enum class LifeStatus(val label: String) {
@@ -218,8 +286,8 @@ enum class ResourceItemType(val label: String, val unitDesc: String) {
     MUNICION("Munición", "Balas para combate nocturno y expedición"),
     ENERGIA("Energía", "Mantiene luces/radio y evita apagón interno"),
     CHATARRA("Chatarra", "Construir, reparar y mejorar armas"),
-    BOTIQUIN("Botiquín", "Cura +55 HP y quita estado Herido"),
-    ANTIBIOTICO("Antibiótico", "Cura Infección y Enfermedad"),
+    BOTIQUIN("Botiquín", "Cura +60 HP y detiene Sangrado, Trauma o Fractura"),
+    ANTIBIOTICO("Antibiótico", "Cura Infección por mordida o Enfermedad tóxica"),
     CALMANTE("Calmante/Casete", "Baja -35 estrés/locura")
 }
 
@@ -274,7 +342,7 @@ data class ArmorDef(
 data class OwnedWeapon(
     val weaponId: String,
     val rarity: ItemRarity = ItemRarity.COMUN,
-    val upgradeLevel: Int = 0, // +0..+5
+    val upgradeLevel: Int = 0, // +0..+8
     val qualityStars: Int = 1, // 1..5 via duplicate fusion!
     val duplicates: Int = 0
 )
@@ -318,6 +386,7 @@ data class PendingPetOffer(
 data class PlayerProfileState(
     val playerId: String = "",
     val alias: String = "Superviviente",
+    val gender: SurvivorGender = SurvivorGender.HOMBRE,
     val roleId: RoleId = RoleId.MEDICO,
     val level: Int = 1,
     val xp: Int = 0,
@@ -358,7 +427,7 @@ data class PlayerProfileState(
     val totalDeaths: Int = 0,
     val unlockedTapes: List<Int> = listOf(1)
 ) {
-    fun xpForNextLevel(): Int = 120 + (level - 1) * 75
+    fun xpForNextLevel(): Int = 100 + (level - 1) * 65 + ((level - 1) * (level - 1)) * 2
 }
 
 @JsonClass(generateAdapter = true)
@@ -452,8 +521,10 @@ data class DayEventState(
     val weatherHint: String = "DESPEJADO",
     val conditionTag: String = "",
     val scope: EventScope = EventScope.SOLO,
+    val actorGender: SurvivorGender = SurvivorGender.HOMBRE,
     val secondaryActorId: String = "",
     val secondaryActorName: String = "",
+    val secondaryActorGender: SurvivorGender = SurvivorGender.HOMBRE,
     val choices: List<DayChoiceState> = emptyList(),
     val resolved: Boolean = false
 )
@@ -462,6 +533,7 @@ data class DayEventState(
 data class SurvivorState(
     val id: String,
     val name: String,
+    val gender: SurvivorGender = SurvivorGender.HOMBRE,
     val roleId: RoleId,
     val isHuman: Boolean,
     val isHost: Boolean = false,
@@ -472,6 +544,7 @@ data class SurvivorState(
     val thirst: Int = 85, // 100 hydrated -> 0 dehydrated
     val stress: Int = 10, // 0 calm -> 100 madness!
     val medicalStatus: MedicalStatus = MedicalStatus.SANO,
+    val woundSeverityTurns: Int = 0,
     val lifeStatus: LifeStatus = LifeStatus.VIVO,
     val attack: Int = 18,
     val defense: Int = 6,
@@ -501,6 +574,10 @@ data class NightCombatState(
     val active: Boolean = false,
     val hordeInitial: Int = 0,
     val hordeRemaining: Int = 0,
+    val runnersRemaining: Int = 0,
+    val shamblersRemaining: Int = 0,
+    val specialistsRemaining: Int = 0,
+    val breachPressure: Int = 0,
     val hordeSector: String = "Calle Superior",
     val hordeDmgPerStrike: Int = 8,
     val bossActive: Boolean = false,
@@ -579,6 +656,7 @@ data class LanPacket(
 data class LanJoinPayload(
     val playerId: String,
     val name: String,
+    val gender: SurvivorGender = SurvivorGender.HOMBRE,
     val roleId: RoleId,
     val level: Int,
     val maxHp: Int,

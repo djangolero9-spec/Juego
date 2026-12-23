@@ -70,6 +70,8 @@ class VoiceAndSfxEngine(context: Context) {
             RoleId.RADIO -> 1.15f to 1.10f
             RoleId.ATLETA -> 1.12f to 1.14f
             RoleId.SAQUEADOR -> 0.92f to 1.08f
+            RoleId.QUIMICO -> 1.04f to 0.98f
+            RoleId.VIGILANTE -> 0.80f to 0.94f
         }
         runCatching {
             tts?.setPitch(pitch)

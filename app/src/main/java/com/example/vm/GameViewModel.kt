@@ -28,15 +28,7 @@ enum class AppScreen {
 
 enum class ConsoleTab(val label: String) {
     CONSOLA("Tablero"),
-    PETICIONES("Peticiones"),
     REFUGIO("Refugio")
-}
-
-enum class NarrativeSpeed(val label: String, val charDelayMs: Long, val entryPauseMs: Long) {
-    LENTO("Lento", 36L, 950L),
-    NORMAL("Normal", 18L, 600L),
-    RAPIDO("Rápido", 7L, 260L),
-    YA("Ya", 0L, 0L)
 }
 
 enum class NetMode {
@@ -58,7 +50,6 @@ data class GameUiState(
     val screen: AppScreen = AppScreen.TITLE,
     val activeTab: ConsoleTab = ConsoleTab.CONSOLA,
     val dayStage: DayStage = DayStage.SITUACION,
-    val narrativeSpeed: NarrativeSpeed = NarrativeSpeed.NORMAL,
     val selectedExploreTier: Int = 1,
     val netMode: NetMode = NetMode.SOLO,
     val profile: PlayerProfileState = PlayerProfileState(),
@@ -93,6 +84,7 @@ data class GameUiState(
 ) {
     val isAnyClient: Boolean get() = netMode == NetMode.CLIENT || netMode == NetMode.ONLINE_CLIENT
     val isAnyHost: Boolean get() = netMode == NetMode.HOST || netMode == NetMode.ONLINE_HOST
+    val isConsoleWriting: Boolean get() = typingEntry != null || queuedEntriesCount > 0
 }
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
@@ -106,8 +98,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     private val knownEntryIds = LinkedHashSet<String>()
     private val pendingQueue = ArrayDeque<ConsoleEntry>()
+    private val pendingToasts = ArrayDeque<String>()
     private var typewriterJob: Job? = null
     private var aiRequestJob: Job? = null
+
+    private companion object {
+        const val TYPEWRITER_CHAR_DELAY_MS = 26L
+        const val TYPEWRITER_ENTRY_PAUSE_MS = 750L
+        const val AI_STEP_DELAY_MS = 750L
+    }
 
     private var onlineRoomJob: Job? = null
     private var onlineActionsJob: Job? = null
@@ -192,12 +191,6 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(voiceEnabled = next) }
     }
 
-    fun setNarrativeSpeed(speed: NarrativeSpeed) {
-        audio.playSfx(SfxType.CLICK)
-        _uiState.update { it.copy(narrativeSpeed = speed) }
-        if (speed == NarrativeSpeed.YA) skipTypewriter()
-    }
-
     fun selectExploreTier(tier: Int) {
         audio.playSfx(SfxType.CLICK)
         _uiState.update { it.copy(selectedExploreTier = tier.coerceIn(1, 5)) }
@@ -213,7 +206,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (stage == DayStage.CIERRE && (!eventResolved || !run.mainActionTaken)) {
                 val msg = if (!eventResolved) "Primero resuelve la Situación del Día."
-                else "Elige una Acción Principal (Explorar, Descansar o Refugio/Guardia) antes del cierre."
+                else "Elige una Acción Principal (Explorar Exterior, Descansar, Guardia o Reforzar) antes del cierre."
                 _uiState.update { it.copy(toast = msg) }
                 return
             }
@@ -232,13 +225,40 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(activeTab = tab) }
     }
 
-    fun dismissToast() = _uiState.update { it.copy(toast = null) }
+    fun dismissToast() {
+        val next = if (!_uiState.value.isConsoleWriting && pendingQueue.isEmpty() && pendingToasts.isNotEmpty()) {
+            pendingToasts.removeFirst()
+        } else null
+        _uiState.update { it.copy(toast = next) }
+    }
+
     fun dismissError() = _uiState.update { it.copy(errorBanner = null) }
 
-    // --- Live Chronological Console Queue + Typewriter SFX ---
+    private fun emitConsoleSyncedToast(msg: String) {
+        if (msg.isBlank()) return
+        if (_uiState.value.isConsoleWriting || pendingQueue.isNotEmpty()) {
+            if (pendingToasts.lastOrNull() != msg) {
+                pendingToasts.addLast(msg)
+            }
+        } else {
+            _uiState.update { it.copy(toast = msg) }
+        }
+    }
+
+    private fun flushPendingToastIfReady() {
+        if (_uiState.value.isConsoleWriting || pendingQueue.isNotEmpty()) return
+        if (_uiState.value.toast != null) return
+        if (pendingToasts.isNotEmpty()) {
+            val next = pendingToasts.removeFirst()
+            _uiState.update { it.copy(toast = next) }
+        }
+    }
+
+    // --- Live Chronological Console Queue + Slow Narrative Typewriter ---
     private fun resetConsolePlayback(run: RunSnapshot) {
         typewriterJob?.cancel()
         pendingQueue.clear()
+        pendingToasts.clear()
         knownEntryIds.clear()
         val chrono = run.consoleLog.reversed()
         val keepInstant = chrono.dropLast(2)
@@ -269,12 +289,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         if (added > 0) {
-            if (_uiState.value.narrativeSpeed == NarrativeSpeed.YA) {
-                skipTypewriter()
-            } else {
-                _uiState.update { it.copy(queuedEntriesCount = pendingQueue.size) }
-                ensureTypewriterRunning()
-            }
+            _uiState.update { it.copy(queuedEntriesCount = pendingQueue.size) }
+            ensureTypewriterRunning()
         }
     }
 
@@ -297,6 +313,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         } else {
             _uiState.update { it.copy(typingEntry = null, typingText = "", queuedEntriesCount = 0) }
         }
+        flushPendingToastIfReady()
+        if (_uiState.value.run?.runEnded == true && _uiState.value.screen == AppScreen.CONSOLE_GAME) {
+            _uiState.update { it.copy(screen = AppScreen.GAME_OVER) }
+        }
+        scheduleLiveAiLoopIfNeeded()
     }
 
     private fun ensureTypewriterRunning() {
@@ -304,39 +325,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         typewriterJob = viewModelScope.launch {
             while (pendingQueue.isNotEmpty()) {
                 val entry = pendingQueue.removeFirst()
-                val speed = _uiState.value.narrativeSpeed
                 playSfxForConsoleEntry(entry)
-                if (speed == NarrativeSpeed.YA || speed.charDelayMs <= 0L) {
-                    _uiState.update {
-                        it.copy(
-                            visibleConsoleLog = (it.visibleConsoleLog + entry).takeLast(140),
-                            typingEntry = null,
-                            typingText = "",
-                            queuedEntriesCount = pendingQueue.size
-                        )
-                    }
-                    continue
-                }
                 _uiState.update {
                     it.copy(typingEntry = entry, typingText = "", queuedEntriesCount = pendingQueue.size)
                 }
                 val txt = entry.text
                 var idx = 0
-                val step = when (speed) {
-                    NarrativeSpeed.LENTO -> 1
-                    NarrativeSpeed.NORMAL -> 2
-                    NarrativeSpeed.RAPIDO -> 4
-                    NarrativeSpeed.YA -> txt.length
-                }
+                val step = 1
                 while (idx < txt.length) {
                     idx = (idx + step).coerceAtMost(txt.length)
                     _uiState.update { it.copy(typingText = txt.substring(0, idx)) }
-                    if (idx % (step * 5) == 0 && speed != NarrativeSpeed.RAPIDO) {
+                    if (idx % 6 == 0) {
                         audio.playSfx(SfxType.TYPEWRITER)
                     }
-                    val curSpeed = _uiState.value.narrativeSpeed
-                    if (curSpeed == NarrativeSpeed.YA) break
-                    delay(curSpeed.charDelayMs)
+                    delay(TYPEWRITER_CHAR_DELAY_MS)
                 }
                 _uiState.update {
                     it.copy(
@@ -346,8 +348,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         queuedEntriesCount = pendingQueue.size
                     )
                 }
-                val pause = _uiState.value.narrativeSpeed.entryPauseMs
-                if (pendingQueue.isNotEmpty() && pause > 0L) delay(pause)
+                if (pendingQueue.isNotEmpty()) {
+                    delay(TYPEWRITER_ENTRY_PAUSE_MS)
+                }
+            }
+            flushPendingToastIfReady()
+            if (_uiState.value.run?.runEnded == true && _uiState.value.screen == AppScreen.CONSOLE_GAME) {
+                delay(850L)
+                _uiState.update { it.copy(screen = AppScreen.GAME_OVER) }
+            } else {
+                scheduleLiveAiLoopIfNeeded()
             }
         }
     }
@@ -370,8 +380,20 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         audio.playSfx(sfx)
     }
 
-    // --- Profile, Looted Weapons (Fusion!), 5-Slot Armors & Discoverable Pets ---
+    // --- Profile, Identity, Looted Weapons (Fusion!), 5-Slot Armors & Discoverable Pets ---
     fun updateAlias(alias: String) = updateProfile { it.copy(alias = alias.take(18)) }
+
+    fun updateGender(gender: SurvivorGender) = updateProfile { it.copy(gender = gender) }
+
+    fun updateProfileIdentity(alias: String, gender: SurvivorGender) {
+        val clean = alias.trim().take(18)
+        updateProfile {
+            it.copy(
+                alias = clean.ifBlank { if (gender == SurvivorGender.MUJER) "Elena" else "Marco" },
+                gender = gender
+            )
+        }
+    }
 
     fun selectRole(role: RoleId) {
         val activeRun = _uiState.value.run
@@ -467,6 +489,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                             thirst = s.thirst,
                             stress = s.stress,
                             medicalStatus = s.medicalStatus,
+                            woundSeverityTurns = s.woundSeverityTurns,
                             lifeStatus = s.lifeStatus,
                             turnActionDone = s.turnActionDone,
                             skillCooldownLeft = s.skillCooldownLeft
@@ -481,13 +504,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
     // --- Starting / Continuing / Deleting Campaign Slots ---
     fun startSoloRun(
+        playerAlias: String? = null,
+        playerGender: SurvivorGender? = null,
         roomName: String? = null,
         chosenRole: RoleId? = null,
         betrayalEnabled: Boolean = true
     ) {
         leaveAllMultiplayer()
-        val baseProf = _uiState.value.profile
-        val effectiveProf = chosenRole?.let { ProfileProgression.selectRole(baseProf, it) } ?: baseProf
+        var effectiveProf = _uiState.value.profile
+        if (playerGender != null) {
+            effectiveProf = effectiveProf.copy(gender = playerGender)
+        }
+        val typedAlias = playerAlias?.trim()?.take(18).orEmpty()
+        if (typedAlias.isNotBlank()) {
+            effectiveProf = effectiveProf.copy(alias = typedAlias)
+        } else if (effectiveProf.alias.isBlank() || effectiveProf.alias == "Superviviente") {
+            effectiveProf = effectiveProf.copy(
+                alias = if (effectiveProf.gender == SurvivorGender.MUJER) "Elena" else "Marco"
+            )
+        }
+        if (chosenRole != null) {
+            effectiveProf = ProfileProgression.selectRole(effectiveProf, chosenRole)
+        }
         val cleanName = roomName?.trim()?.take(20).orEmpty().ifBlank { "${effectiveProf.alias}-Búnker" }
         val me = GameCatalog.buildSurvivorFromProfile(effectiveProf, isHost = true)
         val run = ConsoleTurnEngine.startNewRun(
@@ -522,7 +560,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(toast = "No hay partida guardada en esa ranura.") }
                 return@launch
             }
-            val syncedProf = ProfileProgression.selectRole(_uiState.value.profile, saved.lockedRoleId)
+            val savedHost = saved.survivors.firstOrNull { it.isHost }
+            var syncedProf = ProfileProgression.selectRole(_uiState.value.profile, saved.lockedRoleId)
+            if (savedHost != null) {
+                syncedProf = syncedProf.copy(alias = savedHost.name, gender = savedHost.gender)
+            }
             val me = GameCatalog.buildSurvivorFromProfile(syncedProf, isHost = true)
             val fixed = saved.copy(
                 survivors = saved.survivors.map {
@@ -532,6 +574,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         thirst = it.thirst,
                         stress = it.stress,
                         medicalStatus = it.medicalStatus,
+                        woundSeverityTurns = it.woundSeverityTurns,
                         lifeStatus = it.lifeStatus,
                         turnActionDone = it.turnActionDone,
                         skillCooldownLeft = it.skillCooldownLeft,
@@ -853,7 +896,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun buildJoinPayload(prof: PlayerProfileState): LanJoinPayload {
         val f = GameCatalog.buildSurvivorFromProfile(prof, isHost = false)
         return LanJoinPayload(
-            playerId = prof.playerId, name = f.name, roleId = f.roleId, level = f.level,
+            playerId = prof.playerId, name = f.name, gender = f.gender, roleId = f.roleId, level = f.level,
             maxHp = f.maxHp, attack = f.attack, defense = f.defense, critChance = f.critChance,
             antiStress = f.antiStress, noiseReduce = f.noiseReduce, weaponName = f.weaponName,
             weaponRarity = f.weaponRarity, weaponStars = f.weaponStars, weaponUpgrade = f.weaponUpgrade,
@@ -892,7 +935,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             LanProtocol.PKT_JOIN -> {
                 val j = LanProtocol.decodeJoin(pkt.payloadJson) ?: return
                 val survivor = SurvivorState(
-                    id = j.playerId, name = j.name, roleId = j.roleId, isHuman = true, isHost = false,
+                    id = j.playerId, name = j.name, gender = j.gender, roleId = j.roleId, isHuman = true, isHost = false,
                     level = j.level, maxHp = j.maxHp, hp = j.maxHp, attack = j.attack, defense = j.defense,
                     critChance = j.critChance, antiStress = j.antiStress, noiseReduce = j.noiseReduce,
                     weaponName = j.weaponName, weaponRarity = j.weaponRarity, weaponStars = j.weaponStars,
@@ -901,7 +944,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     petBonusAntiStress = j.petBonusAntiStress, petBonusLoot = j.petBonusLoot
                 )
                 val humans = run.survivors.filter { it.isHuman && it.id != j.playerId } + survivor
-                val aiFill = GameCatalog.buildAiSurvivors(humans.map { it.id }.toSet(), (GameCatalog.TOTAL_SURVIVORS - humans.size).coerceAtLeast(0))
+                val aiFill = GameCatalog.buildAiSurvivors(
+                    excludeIds = humans.map { it.id }.toSet(),
+                    neededCount = (GameCatalog.TOTAL_SURVIVORS - humans.size).coerceAtLeast(0),
+                    excludedRoles = humans.map { it.roleId }.toSet()
+                )
                 val updated = ConsoleTurnEngine.log(run.copy(survivors = (humans + aiFill).take(GameCatalog.TOTAL_SURVIVORS)), ConsoleTag.SISTEMA, j.name, "se conectó al búnker (${j.roleId.displayName}).")
                 commitRun(updated)
             }
@@ -1072,7 +1119,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         audio.playSfx(SfxType.ALARM)
         commitRun(ConsoleTurnEngine.createRequest(run, myId(), RequestKind.ARTICULO, itemType = item, targetId = targetId))
-        _uiState.update { it.copy(toast = "Solicitud enviada a compañeros.") }
+        emitConsoleSyncedToast("Solicitud enviada a compañeros.")
     }
 
     fun respondToRequest(requestId: String, accept: Boolean) {
@@ -1133,7 +1180,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 exclusive = false
             )
         )
-        _uiState.update { it.copy(toast = "Invitación Nv.$safeTier enviada al grupo.") }
+        emitConsoleSyncedToast("Invitación Nv.$safeTier enviada al grupo.")
     }
 
     fun requestTurnAiEvent() {
@@ -1223,8 +1270,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         applyLootToHostIfApplicable(res.lootOutcome, res.run.nightNumber)
         commitRun(res.run)
         if (res.run.runEnded) {
-            audio.playSfx(SfxType.GAME_OVER)
-            _uiState.update { it.copy(screen = AppScreen.GAME_OVER) }
+            audio.playSfx(if (res.run.runVictory50) SfxType.VICTORY else SfxType.GAME_OVER)
+            if (!_uiState.value.isConsoleWriting && pendingQueue.isEmpty()) {
+                _uiState.update { it.copy(screen = AppScreen.GAME_OVER) }
+            }
         }
     }
 
@@ -1274,13 +1323,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (changed) {
             saveAndSyncProfile(prof)
             if (messages.isNotEmpty()) {
-                _uiState.update { it.copy(toast = messages.first()) }
+                emitConsoleSyncedToast(messages.first())
             }
         }
     }
 
     /**
      * Unified live turn loop for AI survivors:
+     * - Waits strictly until the console finishes writing every queued line!
      * - Resolves AI-targeted PendingRequests step-by-step.
      * - Pauses immediately whenever ANY unresolved PendingRequest awaits a living human!
      * - Executes the current AI survivor's Day turn live (Stage 0 -> 1 -> 2 -> next) so the player watches everything happen turn-by-turn.
@@ -1288,6 +1338,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun scheduleLiveAiLoopIfNeeded() {
         val state = _uiState.value
         if (state.isAnyClient) return
+        if (state.isConsoleWriting || pendingQueue.isNotEmpty()) return
         val run = state.run ?: return
         if (run.runEnded) return
 
@@ -1308,14 +1359,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         aiRequestJob = viewModelScope.launch {
             while (true) {
-                val curSpeed = _uiState.value.narrativeSpeed
-                val stepMs = when (curSpeed) {
-                    NarrativeSpeed.LENTO -> 1150L
-                    NarrativeSpeed.NORMAL -> 820L
-                    NarrativeSpeed.RAPIDO -> 460L
-                    NarrativeSpeed.YA -> 180L
+                while (_uiState.value.isConsoleWriting || pendingQueue.isNotEmpty()) {
+                    delay(120L)
                 }
-                delay(stepMs)
+                delay(AI_STEP_DELAY_MS)
+                while (_uiState.value.isConsoleWriting || pendingQueue.isNotEmpty()) {
+                    delay(120L)
+                }
 
                 val curState = _uiState.value
                 if (curState.isAnyClient) break

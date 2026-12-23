@@ -70,7 +70,9 @@ private fun FrecuenciaCeroApp(
                     state = state,
                     onContinueSlot = { slotId -> vm.continueSavedRun(slotId) },
                     onDeleteSlot = vm::deleteCampaignSlot,
-                    onStartNewCampaign = { roomName, role, betrayal -> vm.startSoloRun(roomName, role, betrayal) },
+                    onStartNewCampaign = { alias, gender, roomName, role, betrayal ->
+                        vm.startSoloRun(alias, gender, roomName, role, betrayal)
+                    },
                     onHostOnline = { vm.openOnlineLobby(asHost = true) },
                     onJoinOnline = { vm.openOnlineLobby(asHost = false) },
                     onHostWifi = vm::openHostLobby,
@@ -86,6 +88,7 @@ private fun FrecuenciaCeroApp(
                         state = state,
                         onBack = { vm.navigate(previousBeforeEquipment) },
                         onAliasChange = vm::updateAlias,
+                        onGenderChange = vm::updateGender,
                         onSelectRole = vm::selectRole,
                         onSpendStat = vm::spendStat,
                         onEquipWeapon = vm::equipWeapon,
@@ -138,7 +141,6 @@ private fun FrecuenciaCeroApp(
                         onSelectDayStage = vm::setDayStage,
                         onSelectExploreTier = vm::selectExploreTier,
                         onDismissPrologue = vm::dismissPrologue,
-                        onSelectSpeed = vm::setNarrativeSpeed,
                         onSkipTypewriter = vm::skipTypewriter,
                         onRequestAiEvent = vm::requestTurnAiEvent,
                         onResolveEventChoice = vm::resolveDayEventChoice,

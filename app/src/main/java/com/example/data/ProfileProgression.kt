@@ -15,6 +15,11 @@ data class ComputedStats(
 
 object ProfileProgression {
 
+    const val MAX_ITEM_UPGRADE = 8
+
+    fun weaponUpgradeCost(ow: OwnedWeapon): Int = 26 + ow.upgradeLevel * 22
+    fun armorUpgradeCost(oa: OwnedArmor): Int = if (oa.duplicates > 0) 0 else 20 + oa.upgradeLevel * 18
+
     fun computeStats(profile: PlayerProfileState): ComputedStats {
         val role = profile.roleId
         val wOwned = profile.ownedWeapons.firstOrNull { it.weaponId == profile.equippedWeaponId }
@@ -23,7 +28,7 @@ object ProfileProgression {
         val wMult = if (wOwned != null) {
             wOwned.rarity.powerMult * (1f + (wOwned.qualityStars - 1) * wOwned.rarity.starBonus)
         } else 1f
-        val weaponDmg = (wDef.baseDamage * wMult + (wOwned?.upgradeLevel ?: 0) * 7).roundToInt()
+        val weaponDmg = (wDef.baseDamage * wMult + (wOwned?.upgradeLevel ?: 0) * 8).roundToInt()
 
         var gearVid = 0
         var gearDef = 0
@@ -35,7 +40,7 @@ object ProfileProgression {
             val eqId = profile.equippedArmorIds[slot.name] ?: return@forEach
             val owned = profile.ownedArmors.firstOrNull { it.itemId == eqId && it.slot == slot } ?: return@forEach
             val def = GameCatalog.armorById(owned.itemId)
-            val mult = owned.rarity.powerMult * (1f + owned.upgradeLevel * 0.10f)
+            val mult = owned.rarity.powerMult * (1f + owned.upgradeLevel * 0.11f)
             gearVid += (def.baseVid * mult).roundToInt()
             gearDef += (def.baseDef * mult).roundToInt()
             gearAtq += (def.baseAtq * mult).roundToInt()
@@ -45,11 +50,17 @@ object ProfileProgression {
         }
 
         val pet = profile.ownedPet
-        val maxHp = 105 + (role.baseVid + profile.statVid) * 16 + gearVid + (if (role == RoleId.BOMBERO) 35 else 0)
-        val attack = weaponDmg + (role.baseAtq + profile.statAtq) * 4 + gearAtq + (pet?.bonusAtq ?: 0)
-        val defense = 4 + (role.baseDef + profile.statDef) * 3 + gearDef + (pet?.bonusDef ?: 0)
-        val crit = (8 + (role.basePre + profile.statPre) * 4 + gearPre + if (role == RoleId.FRANCOTIRADOR) 12 else 0).coerceIn(5, 80)
-        val antiStress = gearAntiStress + (pet?.bonusAntiStress ?: 0)
+        val maxHp = 105 + (role.baseVid + profile.statVid) * 16 + gearVid +
+            (if (role == RoleId.BOMBERO) 35 else 0) +
+            (if (role == RoleId.VIGILANTE) 20 else 0)
+        val shotgunVigilanteBonus = if (role == RoleId.VIGILANTE && wDef.category.contains("Escopeta", true)) 8 else 0
+        val attack = weaponDmg + (role.baseAtq + profile.statAtq) * 4 + gearAtq + (pet?.bonusAtq ?: 0) + shotgunVigilanteBonus
+        val defense = 4 + (role.baseDef + profile.statDef) * 3 + gearDef + (pet?.bonusDef ?: 0) +
+            (if (role == RoleId.VIGILANTE) 6 else 0)
+        val crit = (8 + (role.basePre + profile.statPre) * 4 + gearPre +
+            if (role == RoleId.FRANCOTIRADOR) 12 else 0).coerceIn(5, 85)
+        val antiStress = gearAntiStress + (pet?.bonusAntiStress ?: 0) +
+            (if (role == RoleId.QUIMICO) 10 else 0)
         val noise = gearNoise + (if (role == RoleId.EXPLORADOR) 6 else 0)
         return ComputedStats(maxHp, attack, defense, crit, antiStress, noise)
     }
@@ -59,8 +70,10 @@ object ProfileProgression {
         var xp = profile.xp + xpGain
         var pts = profile.statPoints
         var leveled = false
-        while (xp >= 120 + (lvl - 1) * 75) {
-            xp -= (120 + (lvl - 1) * 75)
+        while (true) {
+            val req = 100 + (lvl - 1) * 65 + ((lvl - 1) * (lvl - 1)) * 2
+            if (xp < req) break
+            xp -= req
             lvl += 1
             pts += 2
             leveled = true
@@ -121,8 +134,8 @@ object ProfileProgression {
     fun upgradeWeapon(profile: PlayerProfileState, weaponId: String): Pair<PlayerProfileState, String> {
         val owned = profile.ownedWeapons.firstOrNull { it.weaponId == weaponId }
             ?: return profile to "No posees esa arma."
-        if (owned.upgradeLevel >= 5) return profile to "Ya está al máximo (+5)."
-        val cost = (owned.upgradeLevel + 1) * 32
+        if (owned.upgradeLevel >= MAX_ITEM_UPGRADE) return profile to "Ya está al máximo (+$MAX_ITEM_UPGRADE)."
+        val cost = weaponUpgradeCost(owned)
         if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra personal."
         val updated = owned.copy(upgradeLevel = owned.upgradeLevel + 1)
         return profile.copy(
@@ -174,8 +187,8 @@ object ProfileProgression {
     fun upgradeArmor(profile: PlayerProfileState, armorId: String): Pair<PlayerProfileState, String> {
         val owned = profile.ownedArmors.firstOrNull { it.itemId == armorId }
             ?: return profile to "No posees esa pieza."
-        if (owned.upgradeLevel >= 5) return profile to "Ya está al máximo (+5)."
-        val cost = if (owned.duplicates > 0) 0 else (owned.upgradeLevel + 1) * 26
+        if (owned.upgradeLevel >= MAX_ITEM_UPGRADE) return profile to "Ya está al máximo (+$MAX_ITEM_UPGRADE)."
+        val cost = armorUpgradeCost(owned)
         if (profile.personalScrap < cost) return profile to "Necesitas $cost chatarra personal."
         val updated = owned.copy(
             upgradeLevel = owned.upgradeLevel + 1,

@@ -105,12 +105,15 @@ class GameEngineTest {
     }
 
     @Test
-    fun tenMapsAndFiveTiersScaleDamageAndLootExponentially() {
-        assertEquals(10, GameCatalog.expeditionZones.size)
+    fun sixteenZones24Weapons32ArmorsAndFiveTiersScaleExponentially() {
+        assertEquals(16, GameCatalog.expeditionZones.size)
+        assertEquals(24, GameCatalog.weapons.size)
+        assertEquals(32, GameCatalog.armors.size)
+        assertEquals(12, RoleId.entries.size)
 
-        val prof = PlayerProfileState(playerId = "h1", alias = "Vera", roleId = RoleId.EXPLORADOR)
+        val prof = PlayerProfileState(playerId = "h1", alias = "Vera", gender = SurvivorGender.MUJER, roleId = RoleId.EXPLORADOR)
         val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
-        val baseRun = ConsoleTurnEngine.startNewRun("Búnker-Mapas", false, true, listOf(me))
+        val baseRun = ConsoleTurnEngine.startNewRun("Búnker-Mapas", false, true, listOf(me), random = Random(5))
         val hospital = GameCatalog.zoneById("hospital")
 
         val tier1 = ConsoleTurnEngine.resolveExpedition(baseRun, hospital, listOf(me.id), soloMode = true, difficultyTier = 1, random = Random(5))
@@ -121,6 +124,7 @@ class GameEngineTest {
         assertTrue("Expected Tier 1 Hospital to deal damage ($hpLostT1)", hpLostT1 > 0)
         assertTrue("Expected Tier 5 Hospital ($hpLostT5 dmg) to hurt much more than Tier 1 ($hpLostT1 dmg)", hpLostT5 > hpLostT1)
         assertTrue("Expected Tier 5 XP (${tier5.lootOutcome.xpGain}) > Tier 1 XP (${tier1.lootOutcome.xpGain})", tier5.lootOutcome.xpGain > tier1.lootOutcome.xpGain)
+        assertTrue("Expected exploration micro-scene logs before report", tier1.run.consoleLog.size - baseRun.consoleLog.size >= 3)
     }
 
     @Test
@@ -168,7 +172,7 @@ class GameEngineTest {
     @Test
     fun lanProtocolRoundtripWorks() {
         val join = LanJoinPayload(
-            playerId = "p2", name = "Leo", roleId = RoleId.RADIO, level = 3,
+            playerId = "p2", name = "Leo", gender = SurvivorGender.HOMBRE, roleId = RoleId.QUIMICO, level = 3,
             maxHp = 180, attack = 34, defense = 12, critChance = 20, antiStress = 6, noiseReduce = 4,
             weaponName = "Subfusil MP-84", weaponRarity = ItemRarity.RARA, weaponStars = 2, weaponUpgrade = 1, isMelee = false
         )
@@ -289,11 +293,11 @@ class GameEngineTest {
 
     @Test
     fun localEventDeckAdaptsToConditionAndAvoidsRecentRepeats() {
-        assertTrue("Expected at least 75 handcrafted cores", LocalEventCores.ALL.size >= 75)
-        val prof = PlayerProfileState(playerId = "h1", alias = "Franco", roleId = RoleId.MEDICO)
+        assertTrue("Expected at least 90 handcrafted cores", LocalEventCores.ALL.size >= 90)
+        val prof = PlayerProfileState(playerId = "h1", alias = "Valeria", gender = SurvivorGender.MUJER, roleId = RoleId.QUIMICO)
         val baseMe = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
-        val hurtMe = baseMe.copy(hp = 28, medicalStatus = MedicalStatus.HERIDO, stress = 78)
-        var run = ConsoleTurnEngine.startNewRun("Búnker-Local", false, true, listOf(hurtMe))
+        val hurtMe = baseMe.copy(hp = 28, medicalStatus = MedicalStatus.SANGRADO, stress = 78)
+        var run = ConsoleTurnEngine.startNewRun("Búnker-Local", false, true, listOf(hurtMe), lockedRoleId = RoleId.QUIMICO)
 
         val seenKeys = mutableListOf<String>()
         val rnd = Random(99)
@@ -301,9 +305,59 @@ class GameEngineTest {
             val gen = LocalEventDeck.generateEvent(run, hurtMe, rnd)
             assertFalse("Expected unique non-repeating core key: ${gen.coreKey}", gen.coreKey in seenKeys)
             assertEquals(3, gen.event.choices.size)
-            assertTrue(gen.event.conditionTag.contains("MED"))
+            assertTrue(gen.event.conditionTag.contains("QUI"))
             seenKeys.add(gen.coreKey)
             run = run.copy(recentEventKeys = (run.recentEventKeys + gen.coreKey).takeLast(32))
         }
+    }
+
+    @Test
+    fun progressiveWoundsWorsenUntilCuredAndAiRosterRandomizes() {
+        // AI randomization across seeds produces varied names and roles without duplicating player role
+        val h1 = GameCatalog.buildSurvivorFromProfile(
+            PlayerProfileState(playerId = "h1", alias = "Mateo", gender = SurvivorGender.HOMBRE, roleId = RoleId.VIGILANTE),
+            isHost = true
+        )
+        val runA = ConsoleTurnEngine.startNewRun("B-A", false, true, listOf(h1), lockedRoleId = RoleId.VIGILANTE, random = Random(11))
+        val runB = ConsoleTurnEngine.startNewRun("B-B", false, true, listOf(h1), lockedRoleId = RoleId.VIGILANTE, random = Random(2222))
+        val aiNamesA = runA.survivors.filter { !it.isHuman }.map { it.name }
+        val aiNamesB = runB.survivors.filter { !it.isHuman }.map { it.name }
+        assertNotEquals("AI cast should randomize across campaigns", aiNamesA, aiNamesB)
+        assertTrue(runA.survivors.filter { !it.isHuman }.none { it.roleId == RoleId.VIGILANTE })
+
+        // Progressive physical wound worsens until BOTIQUIN cures it
+        var woundedRun = runA.copy(
+            medkits = 2,
+            antibiotics = 2,
+            survivors = runA.survivors.map {
+                if (it.id == h1.id) it.copy(hp = 100, medicalStatus = MedicalStatus.SANGRADO, woundSeverityTurns = 0) else it
+            },
+            mainActionTaken = true
+        )
+        val afterTick1 = ConsoleTurnEngine.applyPendingWoundConsequences(woundedRun, h1.id)
+        val afterH1First = afterTick1.survivors.first { it.id == h1.id }
+        assertTrue("Untreated SANGRADO should deal progressive damage", afterH1First.hp < 100)
+        assertEquals(1, afterH1First.woundSeverityTurns)
+
+        val afterTurn = ConsoleTurnEngine.applyPendingWoundConsequences(afterTick1, h1.id)
+        val afterH1 = afterTurn.survivors.first { it.id == h1.id }
+        assertTrue("Second untreated tick should deal worse damage", (afterH1First.hp - afterH1.hp) > (100 - afterH1First.hp))
+        assertEquals(2, afterH1.woundSeverityTurns)
+
+        val curedRun = ConsoleTurnEngine.useConsumable(afterTurn, h1.id, ResourceItemType.BOTIQUIN)
+        val curedH1 = curedRun.survivors.first { it.id == h1.id }
+        assertEquals(MedicalStatus.SANO, curedH1.medicalStatus)
+        assertEquals(0, curedH1.woundSeverityTurns)
+
+        // +8 gear upgrade ceiling works
+        var upgradeProf = PlayerProfileState(playerId = "u1", alias = "Luz", gender = SurvivorGender.MUJER, roleId = RoleId.QUIMICO, personalScrap = 5000)
+        repeat(8) {
+            upgradeProf = ProfileProgression.upgradeWeapon(upgradeProf, "pistol_9mm").first
+        }
+        assertEquals(ProfileProgression.MAX_ITEM_UPGRADE, upgradeProf.ownedWeapons.first { it.weaponId == "pistol_9mm" }.upgradeLevel)
+
+        // Gender inflection helper
+        val femaleStr = inflectSpanish("Cansad{OA} y herid{OA}", SurvivorGender.MUJER)
+        assertEquals("Cansada y herida", femaleStr)
     }
 }

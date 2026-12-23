@@ -31,7 +31,6 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.vm.ConsoleTab
 import com.example.vm.GameUiState
-import com.example.vm.NarrativeSpeed
 import com.example.vm.NetMode
 
 @Composable
@@ -41,7 +40,6 @@ fun ConsoleGameScreen(
     onSelectDayStage: (DayStage) -> Unit,
     onSelectExploreTier: (Int) -> Unit,
     onDismissPrologue: () -> Unit,
-    onSelectSpeed: (NarrativeSpeed) -> Unit,
     onSkipTypewriter: () -> Unit,
     onRequestAiEvent: () -> Unit,
     onResolveEventChoice: (String) -> Unit,
@@ -82,6 +80,13 @@ fun ConsoleGameScreen(
 
     var showSurrenderConfirm by remember { mutableStateOf(false) }
     var reqTargetId by remember { mutableStateOf<String?>(null) }
+    var explorePanelExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(run.turnIndex, state.dayStage, run.mainActionTaken) {
+        if (run.mainActionTaken || state.dayStage != DayStage.ACCION) {
+            explorePanelExpanded = false
+        }
+    }
 
     val consoleListState = rememberLazyListState()
     LaunchedEffect(state.visibleConsoleLog.size, state.typingEntry?.id, state.typingText.length) {
@@ -128,11 +133,10 @@ fun ConsoleGameScreen(
                 ConsoleTab.entries.forEach { tab ->
                     val icon = when (tab) {
                         ConsoleTab.CONSOLA -> Icons.Default.Terminal
-                        ConsoleTab.PETICIONES -> Icons.Default.NotificationsActive
                         ConsoleTab.REFUGIO -> Icons.Default.Groups
                     }
-                    val label = if (tab == ConsoleTab.PETICIONES && pendingReqs.isNotEmpty()) {
-                        "Avisos (${pendingReqs.size})"
+                    val label = if (tab == ConsoleTab.CONSOLA && pendingReqs.isNotEmpty() && !state.isConsoleWriting) {
+                        "${tab.label} (${pendingReqs.size})"
                     } else tab.label
                     NavigationBarItem(
                         selected = state.activeTab == tab,
@@ -289,38 +293,44 @@ fun ConsoleGameScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .background(CrtSurfaceElevated)
-                                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                                                .padding(horizontal = 10.dp, vertical = 4.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                Text("CONSOLA", color = PhosphorMint, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-                                                NarrativeSpeed.entries.forEach { spd ->
-                                                    val sel = state.narrativeSpeed == spd
-                                                    Surface(
-                                                        shape = RoundedCornerShape(6.dp),
-                                                        color = if (sel) PhosphorMint else CrtSurface,
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(6.dp))
-                                                            .clickable { onSelectSpeed(spd) }
-                                                    ) {
-                                                        Text(
-                                                            spd.label,
-                                                            fontSize = 10.sp,
-                                                            fontWeight = FontWeight.Bold,
-                                                            color = if (sel) PureInk else MutedAshText,
-                                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                                                        )
-                                                    }
+                                            Row(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    "CONSOLA · FM-86",
+                                                    color = PhosphorMint,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 10.sp
+                                                )
+                                                Surface(
+                                                    shape = RoundedCornerShape(6.dp),
+                                                    color = if (state.isConsoleWriting) NixieAmberContainer else PhosphorMintContainer
+                                                ) {
+                                                    Text(
+                                                        text = if (state.isConsoleWriting) "ESCRIBIENDO" else "EN VIVO",
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (state.isConsoleWriting) NixieAmber else PhosphorMint,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
                                                 }
                                             }
-                                            if (state.typingEntry != null || state.queuedEntriesCount > 0) {
+                                            if (state.isConsoleWriting) {
                                                 TextButton(
                                                     onClick = onSkipTypewriter,
-                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                                                    modifier = Modifier.height(28.dp)
+                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                                 ) {
-                                                    Text("Saltar (${state.queuedEntriesCount})", fontSize = 10.sp, color = NixieAmber, fontWeight = FontWeight.Bold)
+                                                    Text(
+                                                        "Saltar (${state.queuedEntriesCount})",
+                                                        fontSize = 10.sp,
+                                                        color = NixieAmber,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
                                                 }
                                             }
                                         }
@@ -345,7 +355,7 @@ fun ConsoleGameScreen(
                                     }
                                 }
 
-                                // BOTTOM LINEAR STAGE-BASED ACTION DECK
+                                // BOTTOM LINEAR STAGE-BASED ACTION DECK (STRICTLY SYNCED WITH TYPEWRITER)
                                 LazyColumn(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -353,47 +363,27 @@ fun ConsoleGameScreen(
                                     contentPadding = PaddingValues(bottom = 8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    // Urgent inline request card directly inside the board (pauses live AI loop when awaiting human!)
-                                    topUrgentReq?.let { req ->
-                                        item(key = "urgent_${req.id}") {
-                                            val target = run.survivors.firstOrNull { it.id == req.currentTargetId }
-                                            InlineRequestCard(
-                                                req = req,
-                                                myId = myId,
-                                                targetName = target?.name ?: "grupo",
-                                                targetIsAi = target != null && !target.isHuman,
-                                                canRespond = req.currentTargetId == myId && req.fromId != myId,
-                                                onRespond = onRespondRequest
-                                            )
-                                        }
-                                    }
-
-                                    // Live AI Turn status banner
-                                    if (isAiDayActive && topUrgentReq?.currentTargetId != myId) {
-                                        item(key = "ai_turn_live_banner") {
-                                            CrtCard(borderColor = RadioCyan) {
+                                    if (state.isConsoleWriting) {
+                                        item(key = "console_typing_gate") {
+                                            CrtCard(borderColor = NixieAmber) {
                                                 Row(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                                 ) {
                                                     CircularProgressIndicator(
-                                                        modifier = Modifier.size(18.dp),
-                                                        color = RadioCyan,
+                                                        modifier = Modifier.size(20.dp),
+                                                        color = NixieAmber,
                                                         strokeWidth = 2.dp
                                                     )
                                                     Column(modifier = Modifier.weight(1f)) {
                                                         Text(
-                                                            "TURNO EN VIVO · ${currentTurn?.name?.uppercase()} (${currentTurn?.roleId?.shortCode})",
+                                                            "TRANSMISIÓN EN CURSO...",
                                                             style = MaterialTheme.typography.labelSmall,
-                                                            color = RadioCyan,
+                                                            color = NixieAmber,
                                                             fontWeight = FontWeight.Bold
                                                         )
                                                         Text(
-                                                            when (run.aiStepStage) {
-                                                                0 -> "Enfrentando situación diaria del refugio..."
-                                                                1 -> "Evaluando suministros, confianza y prioridades..."
-                                                                else -> "Ejecutando acción principal del día..."
-                                                            },
+                                                            "Leyendo el relato completo antes de habilitar acciones, solicitudes o resultados (${state.queuedEntriesCount + 1} por mostrar).",
                                                             style = MaterialTheme.typography.bodySmall,
                                                             color = ParchmentText
                                                         )
@@ -401,34 +391,83 @@ fun ConsoleGameScreen(
                                                 }
                                             }
                                         }
-                                    }
+                                    } else {
+                                        // Urgent inline request card directly inside the board (pauses live AI loop when awaiting human!)
+                                        topUrgentReq?.let { req ->
+                                            item(key = "urgent_${req.id}") {
+                                                val target = run.survivors.firstOrNull { it.id == req.currentTargetId }
+                                                InlineRequestCard(
+                                                    req = req,
+                                                    myId = myId,
+                                                    targetName = target?.name ?: "grupo",
+                                                    targetIsAi = target != null && !target.isHuman,
+                                                    canRespond = req.currentTargetId == myId && req.fromId != myId,
+                                                    onRespond = onRespondRequest
+                                                )
+                                            }
+                                        }
 
-                                    if (me != null && me.lifeStatus != LifeStatus.VIVO) {
-                                        item {
-                                            CrtCard(borderColor = NeonCoral, backgroundColor = NeonCoralContainer) {
-                                                Text(
-                                                    if (me.lifeStatus == LifeStatus.MUERTO) "HAS CAÍDO DEFINITIVAMENTE" else "ESTÁS SECUESTRADO",
-                                                    color = NeonCoral,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                Text(
-                                                    if (me.lifeStatus == LifeStatus.MUERTO)
-                                                        "Conservas tu perfil, armas fusionadas y mascota para otra ranura."
-                                                    else
-                                                        "Espera a que el grupo responda tu solicitud de rescate.",
-                                                    color = ParchmentText,
-                                                    style = MaterialTheme.typography.bodySmall
-                                                )
-                                                if (me.lifeStatus == LifeStatus.MUERTO) {
-                                                    Button(
-                                                        onClick = { showSurrenderConfirm = true },
-                                                        colors = ButtonDefaults.buttonColors(containerColor = NeonCoral, contentColor = PureInk),
-                                                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                                                    ) { Text("CERRAR CAMPAÑA", fontWeight = FontWeight.Bold) }
+                                        // Live AI Turn status banner
+                                        if (isAiDayActive && topUrgentReq?.currentTargetId != myId) {
+                                            item(key = "ai_turn_live_banner") {
+                                                CrtCard(borderColor = RadioCyan) {
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                    ) {
+                                                        CircularProgressIndicator(
+                                                            modifier = Modifier.size(18.dp),
+                                                            color = RadioCyan,
+                                                            strokeWidth = 2.dp
+                                                        )
+                                                        Column(modifier = Modifier.weight(1f)) {
+                                                            Text(
+                                                                "TURNO EN VIVO · ${currentTurn?.name?.uppercase()} (${currentTurn?.roleId?.shortCode})",
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = RadioCyan,
+                                                                fontWeight = FontWeight.Bold
+                                                            )
+                                                            Text(
+                                                                when (run.aiStepStage) {
+                                                                    0 -> "Enfrentando situación diaria del refugio..."
+                                                                    1 -> "Evaluando suministros, heridas y prioridades..."
+                                                                    else -> "Ejecutando acción principal del día..."
+                                                                },
+                                                                style = MaterialTheme.typography.bodySmall,
+                                                                color = ParchmentText
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
+
+                                        if (me != null && me.lifeStatus != LifeStatus.VIVO) {
+                                            item {
+                                                CrtCard(borderColor = NeonCoral, backgroundColor = NeonCoralContainer) {
+                                                    Text(
+                                                        if (me.lifeStatus == LifeStatus.MUERTO) "HAS CAÍDO DEFINITIVAMENTE" else "ESTÁS SECUESTRADO",
+                                                        color = NeonCoral,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                    Text(
+                                                        if (me.lifeStatus == LifeStatus.MUERTO)
+                                                            "Conservas tu perfil, armas fusionadas y mascota para otra ranura."
+                                                        else
+                                                            "Espera a que el grupo responda tu solicitud de rescate.",
+                                                        color = ParchmentText,
+                                                        style = MaterialTheme.typography.bodySmall
+                                                    )
+                                                    if (me.lifeStatus == LifeStatus.MUERTO) {
+                                                        Button(
+                                                            onClick = { showSurrenderConfirm = true },
+                                                            colors = ButtonDefaults.buttonColors(containerColor = NeonCoral, contentColor = PureInk),
+                                                            modifier = Modifier.fillMaxWidth().height(48.dp)
+                                                        ) { Text("CERRAR CAMPAÑA", fontWeight = FontWeight.Bold) }
+                                                    }
+                                                }
+                                            }
+                                        }
 
                                     if (run.phase == GamePhase.NOCHE) {
                                         item {
@@ -567,7 +606,7 @@ fun ConsoleGameScreen(
                                                                 fontWeight = FontWeight.Bold
                                                             )
                                                             Text(
-                                                                if (run.mainActionTaken) "COMPLETADA ✓" else "PENDIENTE",
+                                                                if (run.mainActionTaken) "COMPLETADA ✓" else "ELIGE UNA",
                                                                 style = MaterialTheme.typography.labelSmall,
                                                                 color = if (run.mainActionTaken) PhosphorMint else NeonCoral,
                                                                 fontWeight = FontWeight.Bold
@@ -580,9 +619,9 @@ fun ConsoleGameScreen(
                                                                 contentPadding = PaddingValues(horizontal = 6.dp),
                                                                 border = BorderStroke(1.dp, if (actionAvail) PhosphorMint else CrtBorder),
                                                                 shape = RoundedCornerShape(9.dp),
-                                                                modifier = Modifier.weight(1f).height(48.dp).testTag("action_rest_button")
+                                                                modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("action_rest_button")
                                                             ) {
-                                                                Text("Descansar\n+HP/-Est", fontSize = 10.sp, color = if (actionAvail) PhosphorMint else DimSlateText, fontWeight = FontWeight.Bold)
+                                                                Text("Descansar\n+HP / -Estrés", fontSize = 10.sp, color = if (actionAvail) PhosphorMint else DimSlateText, fontWeight = FontWeight.Bold)
                                                             }
                                                             OutlinedButton(
                                                                 onClick = onGuardBunker,
@@ -590,19 +629,41 @@ fun ConsoleGameScreen(
                                                                 contentPadding = PaddingValues(horizontal = 6.dp),
                                                                 border = BorderStroke(1.dp, if (actionAvail) RadioCyan else CrtBorder),
                                                                 shape = RoundedCornerShape(9.dp),
-                                                                modifier = Modifier.weight(1f).height(48.dp).testTag("action_guard_button")
+                                                                modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("action_guard_button")
                                                             ) {
-                                                                Text("Guardia\n-Ruido/+Bar", fontSize = 10.sp, color = if (actionAvail) RadioCyan else DimSlateText, fontWeight = FontWeight.Bold)
+                                                                Text("Guardia\n-Ruido / +Bar", fontSize = 10.sp, color = if (actionAvail) RadioCyan else DimSlateText, fontWeight = FontWeight.Bold)
                                                             }
+                                                        }
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                             OutlinedButton(
                                                                 onClick = onRepairBarricade,
                                                                 enabled = actionAvail && run.sharedScrap >= 8,
                                                                 contentPadding = PaddingValues(horizontal = 6.dp),
                                                                 border = BorderStroke(1.dp, if (actionAvail && run.sharedScrap >= 8) RadOchre else CrtBorder),
                                                                 shape = RoundedCornerShape(9.dp),
-                                                                modifier = Modifier.weight(1f).height(48.dp).testTag("action_repair_button")
+                                                                modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("action_repair_button")
                                                             ) {
-                                                                Text("Reparar\nPortón", fontSize = 10.sp, color = if (actionAvail && run.sharedScrap >= 8) RadOchre else DimSlateText, fontWeight = FontWeight.Bold)
+                                                                Text("Reforzar\nPortón (-8 ch)", fontSize = 10.sp, color = if (actionAvail && run.sharedScrap >= 8) RadOchre else DimSlateText, fontWeight = FontWeight.Bold)
+                                                            }
+                                                            Button(
+                                                                onClick = { explorePanelExpanded = !explorePanelExpanded },
+                                                                enabled = actionAvail,
+                                                                contentPadding = PaddingValues(horizontal = 6.dp),
+                                                                colors = ButtonDefaults.buttonColors(
+                                                                    containerColor = if (explorePanelExpanded) NixieAmber else CrtSurfaceElevated,
+                                                                    contentColor = if (explorePanelExpanded) PureInk else NixieAmber,
+                                                                    disabledContainerColor = CrtSurfaceHigh,
+                                                                    disabledContentColor = DimSlateText
+                                                                ),
+                                                                border = BorderStroke(1.dp, if (actionAvail) NixieAmber else CrtBorder),
+                                                                shape = RoundedCornerShape(9.dp),
+                                                                modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("action_explore_toggle_button")
+                                                            ) {
+                                                                Text(
+                                                                    if (explorePanelExpanded) "Ocultar Zonas ▲" else "Explorar Exterior ▼\n16 zonas × 5 Nv.",
+                                                                    fontSize = 10.sp,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
                                                             }
                                                         }
                                                         if (run.mainActionTaken) {
@@ -617,50 +678,53 @@ fun ConsoleGameScreen(
                                                     }
                                                 }
 
-                                                item {
-                                                    TierSelectorRow(
-                                                        selectedTier = state.selectedExploreTier,
-                                                        onSelectTier = onSelectExploreTier
-                                                    )
-                                                }
+                                                if (explorePanelExpanded && !run.mainActionTaken) {
+                                                    item(key = "explore_tier_selector") {
+                                                        TierSelectorRow(
+                                                            selectedTier = state.selectedExploreTier,
+                                                            onSelectTier = onSelectExploreTier
+                                                        )
+                                                    }
 
-                                                items(GameCatalog.expeditionZones, key = { it.id }) { zone ->
-                                                    val canExplore = isMyTurn && !run.mainActionTaken && me?.lifeStatus == LifeStatus.VIVO
-                                                    Surface(
-                                                        shape = RoundedCornerShape(12.dp),
-                                                        color = CrtSurface,
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .border(1.dp, CrtBorder, RoundedCornerShape(12.dp))
-                                                    ) {
-                                                        Column(
-                                                            modifier = Modifier.padding(10.dp),
-                                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                                    items(GameCatalog.expeditionZones, key = { it.id }) { zone ->
+                                                        val canExplore = isMyTurn && !run.mainActionTaken && me?.lifeStatus == LifeStatus.VIVO
+                                                        Surface(
+                                                            shape = RoundedCornerShape(12.dp),
+                                                            color = CrtSurface,
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .border(1.dp, CrtBorder, RoundedCornerShape(12.dp))
                                                         ) {
-                                                            Row(
-                                                                modifier = Modifier.fillMaxWidth(),
-                                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                                verticalAlignment = Alignment.CenterVertically
+                                                            Column(
+                                                                modifier = Modifier.padding(10.dp),
+                                                                verticalArrangement = Arrangement.spacedBy(5.dp)
                                                             ) {
-                                                                Text(zone.name, color = ParchmentText, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                                Text("Base ${"★".repeat(zone.danger)} · Nv.${state.selectedExploreTier}", color = if (zone.danger >= 4 || state.selectedExploreTier >= 4) NeonCoral else NixieAmber, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
-                                                            }
-                                                            Text("${zone.focusTag} · Secuestro ~${zone.kidnapChancePct + (state.selectedExploreTier - 1) * 4}%", color = PhosphorMint, style = MaterialTheme.typography.labelSmall)
-                                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                                Button(
-                                                                    onClick = { onExploreSolo(zone.id, state.selectedExploreTier) },
-                                                                    enabled = canExplore,
-                                                                    colors = ButtonDefaults.buttonColors(containerColor = NixieAmber, contentColor = PureInk),
-                                                                    shape = RoundedCornerShape(9.dp),
-                                                                    modifier = Modifier.weight(1f).height(48.dp).testTag("explore_solo_${zone.id}")
-                                                                ) { Text("SOLO (Nv.${state.selectedExploreTier})", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
-                                                                OutlinedButton(
-                                                                    onClick = { onInviteGroupExpedition(zone.id, state.selectedExploreTier) },
-                                                                    enabled = canExplore,
-                                                                    border = BorderStroke(1.dp, if (canExplore) PhosphorMint else CrtBorder),
-                                                                    shape = RoundedCornerShape(9.dp),
-                                                                    modifier = Modifier.weight(1f).height(48.dp).testTag("explore_group_${zone.id}")
-                                                                ) { Text("GRUPO (Nv.${state.selectedExploreTier})", color = if (canExplore) PhosphorMint else DimSlateText, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                                                                Row(
+                                                                    modifier = Modifier.fillMaxWidth(),
+                                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                                    verticalAlignment = Alignment.CenterVertically
+                                                                ) {
+                                                                    Text(zone.name, color = ParchmentText, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                                    Text("Base ${"★".repeat(zone.danger)} · Nv.${state.selectedExploreTier}", color = if (zone.danger >= 4 || state.selectedExploreTier >= 4) NeonCoral else NixieAmber, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                                                                }
+                                                                Text(zone.desc, color = MutedAshText, style = MaterialTheme.typography.bodySmall)
+                                                                Text("${zone.focusTag} · Secuestro ~${zone.kidnapChancePct + (state.selectedExploreTier - 1) * 4}%", color = PhosphorMint, style = MaterialTheme.typography.labelSmall)
+                                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                                    Button(
+                                                                        onClick = { onExploreSolo(zone.id, state.selectedExploreTier) },
+                                                                        enabled = canExplore,
+                                                                        colors = ButtonDefaults.buttonColors(containerColor = NixieAmber, contentColor = PureInk),
+                                                                        shape = RoundedCornerShape(9.dp),
+                                                                        modifier = Modifier.weight(1f).height(48.dp).testTag("explore_solo_${zone.id}")
+                                                                    ) { Text("SOLO (Nv.${state.selectedExploreTier})", fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                                                                    OutlinedButton(
+                                                                        onClick = { onInviteGroupExpedition(zone.id, state.selectedExploreTier) },
+                                                                        enabled = canExplore,
+                                                                        border = BorderStroke(1.dp, if (canExplore) PhosphorMint else CrtBorder),
+                                                                        shape = RoundedCornerShape(9.dp),
+                                                                        modifier = Modifier.weight(1f).height(48.dp).testTag("explore_group_${zone.id}")
+                                                                    ) { Text("GRUPO (Nv.${state.selectedExploreTier})", color = if (canExplore) PhosphorMint else DimSlateText, fontWeight = FontWeight.Bold, fontSize = 11.sp) }
+                                                                }
                                                             }
                                                         }
                                                     }
@@ -721,36 +785,7 @@ fun ConsoleGameScreen(
                                             }
                                         }
                                     }
-                                }
-                            }
-                        }
-
-                        // FULL REQUESTS QUEUE TAB
-                        ConsoleTab.PETICIONES -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-                                contentPadding = PaddingValues(vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                if (pendingReqs.isEmpty()) {
-                                    item {
-                                        CrtCard {
-                                            Text("SIN SOLICITUDES PENDIENTES", color = PhosphorMint, fontWeight = FontWeight.Bold)
-                                            Text("Cuando un compañero pida ayuda, invite a una expedición o necesite rescate, aparecerá aquí y pausará su turno.", color = MutedAshText, style = MaterialTheme.typography.bodySmall)
-                                        }
-                                    }
-                                } else {
-                                    items(pendingReqs, key = { it.id }) { req ->
-                                        val target = run.survivors.firstOrNull { it.id == req.currentTargetId }
-                                        InlineRequestCard(
-                                            req = req,
-                                            myId = myId,
-                                            targetName = target?.name ?: "grupo",
-                                            targetIsAi = target != null && !target.isHuman,
-                                            canRespond = req.currentTargetId == myId && req.fromId != myId,
-                                            onRespond = onRespondRequest
-                                        )
-                                    }
+                                    } // closes else (!state.isConsoleWriting)
                                 }
                             }
                         }
@@ -772,7 +807,8 @@ fun ConsoleGameScreen(
                                 }
                                 items(run.rooms, key = { it.id }) { room ->
                                     val cost = ConsoleTurnEngine.roomUpgradeCost(room, me)
-                                    val canUpgrade = isMyTurn &&
+                                    val canUpgrade = !state.isConsoleWriting &&
+                                        isMyTurn &&
                                         room.level < room.maxLevel &&
                                         run.sharedScrap >= cost &&
                                         (run.phase != GamePhase.DIA || (eventResolved && !run.mainActionTaken))
