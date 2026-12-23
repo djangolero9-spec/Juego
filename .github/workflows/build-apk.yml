@@ -51,8 +51,26 @@ jobs:
       - name: Dar permisos a gradlew
         run: chmod +x gradlew
 
+      - name: Verificar app/google-services.json
+        run: |
+          if [ ! -s app/google-services.json ]; then
+            echo "::error::Falta app/google-services.json en el repositorio de GitHub. Copia ese archivo desde el proyecto en AI Studio y súbelo a app/google-services.json."
+            exit 1
+          fi
+          if ! grep -Eq '"client_type"[[:space:]]*:[[:space:]]*3' app/google-services.json; then
+            echo "::error::app/google-services.json en GitHub está desactualizado (falta oauth_client con client_type: 3 para default_web_client_id). Reemplázalo con la versión actualizada de AI Studio."
+            exit 1
+          fi
+          echo "OK: app/google-services.json encontrado con cliente OAuth web (client_type: 3)."
+
       - name: Compilar APK Debug
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: |
+          ./gradlew :app:processDebugGoogleServices --no-daemon --no-build-cache --rerun-tasks
+          if ! grep -q 'name="default_web_client_id"' app/build/generated/res/processDebugGoogleServices/values/values.xml; then
+            echo "::error::processDebugGoogleServices no generó default_web_client_id en values.xml."
+            exit 1
+          fi
+          ./gradlew :app:assembleDebug --no-daemon --no-build-cache
 
       - name: Subir ejecutable APK
         uses: actions/upload-artifact@v4
