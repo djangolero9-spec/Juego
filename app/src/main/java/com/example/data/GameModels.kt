@@ -23,7 +23,7 @@ enum class RoleId(
 ) {
     MEDICO(
         "Médico de Urgencias", "MED", "pistol_9mm",
-        "Triage de Emergencia", "Cura +45 HP y calma -12 estrés al grupo en combate.", 3,
+        "Triage de Emergencia", "Cura +45 HP y calma -12 estrés al grupo en combate.", 4,
         "+30% eficacia de botiquines y antibióticos.",
         4, 2, 3, 3, 3, 3, 0xFF52F296L,
         "Botiquín abierto. Que nadie oculte una mordida.",
@@ -41,7 +41,7 @@ enum class RoleId(
     ),
     MECANICO(
         "Mecánico Industrial", "MEC", "llave_inglesa",
-        "Refuerzo Exprés", "Repara +90 HP de barricada y abate infectados cercanos.", 3,
+        "Refuerzo Exprés", "Repara +90 HP de barricada y abate infectados cercanos.", 4,
         "-25% chatarra al reparar o mejorar salas.",
         4, 3, 4, 2, 2, 3, 0xFFFFB347L,
         "El portón fijo aún aguanta. Con suerte.",
@@ -50,7 +50,7 @@ enum class RoleId(
     ),
     BOMBERO(
         "Bombero", "BOM", "hacha_vieja",
-        "Muro de Acero", "Empuja a la horda, reduce el próximo ataque 45% y golpea fuerte.", 3,
+        "Muro de Acero", "Empuja a la horda, reduce el próximo ataque 45% y golpea fuerte.", 4,
         "+35 HP máximos y menor riesgo de mordida cuerpo a cuerpo.",
         6, 4, 5, 2, 2, 2, 0xFFFF5E7EL,
         "Nadie entra al refugio mientras yo siga aquí.",
@@ -77,7 +77,7 @@ enum class RoleId(
     ),
     COCINERO(
         "Cocinero de Campaña", "COC", "cuchillo_viejo",
-        "Café Nuclear", "Sube moral (-22 estrés a todos) y +20 HP al grupo.", 3,
+        "Café Nuclear", "Sube moral (-22 estrés a todos) y +20 HP al grupo.", 4,
         "La comida y agua rinden más y reducen estrés extra.",
         4, 3, 3, 2, 4, 4, 0xFFFFC966L,
         "Si sobrevivimos, reparto doble ración.",
@@ -95,7 +95,7 @@ enum class RoleId(
     ),
     ATLETA(
         "Atleta / Corredor", "ATL", "bate_madera",
-        "Asalto Relámpago", "Ataque triple cuerpo a cuerpo sin gastar munición.", 2,
+        "Asalto Relámpago", "Ataque triple cuerpo a cuerpo sin gastar munición.", 3,
         "+25% evasión en combate nocturno y menor cansancio.",
         4, 4, 2, 3, 6, 3, 0xFFFF884DL,
         "Piernas listas. Ningún caminante me alcanza.",
@@ -104,7 +104,7 @@ enum class RoleId(
     ),
     SAQUEADOR(
         "Saqueador", "SAQ", "escopeta_vieja",
-        "Bomba de Chatarra", "Explosión que destroza una gran parte de la horda (+ruido).", 3,
+        "Bomba de Chatarra", "Explosión que destroza una gran parte de la horda (+ruido).", 4,
         "+30% chatarra hallada y mejor botín al salir solo.",
         3, 5, 2, 3, 3, 5, 0xFFE8C547L,
         "Si sobrevivo, me quedo con el mejor equipo.",

@@ -1,0 +1,135 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidRoom(data) {
+      return data.roomCode is string && data.roomCode.size() >= 4 && data.roomCode.size() <= 10 &&
+             data.roomName is string && data.roomName.size() >= 1 && data.roomName.size() <= 40 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 4 &&
+             data.memberUids[0] is string &&
+             data.memberNames is list && data.memberNames.size() >= 1 && data.memberNames.size() <= 4 &&
+             data.memberNames[0] is string &&
+             data.status in ['WAITING', 'IN_PROGRESS', 'FINISHED'] &&
+             data.betrayalEnabled is bool &&
+             data.snapshotJson is string && data.snapshotJson.size() <= 350000 &&
+             data.revision is int && data.revision >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoomAction(data) {
+      return data.senderUid is string && data.senderUid.size() >= 1 && data.senderUid.size() <= 128 &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 40 &&
+             data.hostUid is string && data.hostUid.size() >= 1 && data.hostUid.size() <= 128 &&
+             data.actionType is string && data.actionType.size() >= 1 && data.actionType.size() <= 40 &&
+             data.payloadJson is string && data.payloadJson.size() <= 16000 &&
+             data.processed is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /rooms/{roomCode} {
+      // Exact-code lookup allows joining by room code (zero PII stored in room doc).
+      allow get: if isSignedIn() && isValidId(roomCode);
+
+      // List queries MUST filter by memberUids array-contains request.auth.uid.
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomCode) &&
+                       incoming().keys().hasAll(['roomCode', 'roomName', 'hostUid', 'memberUids', 'memberNames', 'status', 'betrayalEnabled', 'snapshotJson', 'revision', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['roomCode', 'roomName', 'hostUid', 'memberUids', 'memberNames', 'status', 'betrayalEnabled', 'snapshotJson', 'revision', 'createdAt', 'updatedAt']) &&
+                       isValidRoom(incoming()) &&
+                       incoming().roomCode == roomCode &&
+                       incoming().hostUid == request.auth.uid &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().memberUids[0] == request.auth.uid &&
+                       incoming().memberNames.size() == 1 &&
+                       incoming().status == 'WAITING' &&
+                       incoming().revision == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomCode) &&
+                       isValidRoom(incoming()) &&
+                       existing().status != 'FINISHED' &&
+                       incoming().roomCode == existing().roomCode &&
+                       incoming().hostUid == existing().hostUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         // Action 1: Host updates state / starts / finishes / manages roster
+                         (existing().hostUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'snapshotJson', 'revision', 'memberUids', 'memberNames', 'updatedAt'])) ||
+                         // Action 2: Guest joins waiting room (max 4 humans)
+                         (existing().status == 'WAITING' &&
+                          existing().memberUids.size() < 4 &&
+                          !(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().memberNames.size() == incoming().memberUids.size() &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'updatedAt'])) ||
+                         // Action 3: Guest leaves room
+                         (request.auth.uid in existing().memberUids &&
+                          request.auth.uid != existing().hostUid &&
+                          !(request.auth.uid in incoming().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+                          incoming().memberNames.size() == incoming().memberUids.size() &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'memberNames', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomCode) && existing().hostUid == request.auth.uid;
+
+      match /actions/{actionId} {
+        allow get, list: if isSignedIn() && (resource.data.senderUid == request.auth.uid || resource.data.hostUid == request.auth.uid);
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomCode) &&
+                         isValidId(actionId) &&
+                         incoming().keys().hasAll(['senderUid', 'senderName', 'hostUid', 'actionType', 'payloadJson', 'processed', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderUid', 'senderName', 'hostUid', 'actionType', 'payloadJson', 'processed', 'createdAt']) &&
+                         isValidRoomAction(incoming()) &&
+                         incoming().senderUid == request.auth.uid &&
+                         incoming().processed == false &&
+                         exists(/databases/$(database)/documents/rooms/$(roomCode)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomCode)).data.memberUids &&
+                         incoming().hostUid == get(/databases/$(database)/documents/rooms/$(roomCode)).data.hostUid;
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomCode) &&
+                         isValidId(actionId) &&
+                         isValidRoomAction(incoming()) &&
+                         existing().hostUid == request.auth.uid &&
+                         incoming().senderUid == existing().senderUid &&
+                         incoming().hostUid == existing().hostUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['processed']);
+
+        allow delete: if isSignedIn() &&
+                         isValidId(roomCode) &&
+                         isValidId(actionId) &&
+                         (existing().hostUid == request.auth.uid || existing().senderUid == request.auth.uid);
+      }
+    }
+  }
+}

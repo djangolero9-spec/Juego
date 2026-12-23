@@ -30,6 +30,7 @@ data class TurnResult(
 object ConsoleTurnEngine {
 
     private const val MAX_LOG_ENTRIES = 160
+    const val SKILL_ENERGY_COST = 8
 
     fun log(
         run: RunSnapshot,
@@ -828,6 +829,12 @@ object ConsoleTurnEngine {
         val nextRound = cur.nightCombat.roundNumber + 1
         cur = cur.copy(
             turnIndex = nextHumanOrLiving,
+            survivors = cur.survivors.map { s ->
+                s.copy(
+                    skillCooldownLeft = (s.skillCooldownLeft - 1).coerceAtLeast(0),
+                    isGuarding = false
+                )
+            },
             nightCombat = cur.nightCombat.copy(nightTurnIndex = nextHumanOrLiving, roundNumber = nextRound)
         )
         cur = log(
@@ -844,7 +851,7 @@ object ConsoleTurnEngine {
         s.hp < s.maxHp * 0.42f && run.medkits > 0 -> NightAction.CURAR
         s.stress >= 78 && run.calmingItems > 0 -> NightAction.CALMANTE
         run.barricadeHp < run.barricadeMaxHp * 0.35f && run.sharedScrap >= 10 -> NightAction.REPARAR
-        s.skillCooldownLeft == 0 -> NightAction.HABILIDAD
+        s.skillCooldownLeft == 0 && run.energy >= SKILL_ENERGY_COST -> NightAction.HABILIDAD
         !s.isMelee && run.ammo >= 3 -> NightAction.DISPARAR
         else -> NightAction.CUERPO
     }
@@ -912,12 +919,18 @@ object ConsoleTurnEngine {
                 return log(cur, if (bitten) ConsoleTag.INFECCION else ConsoleTag.COMBATE, actor.name, note)
             }
             NightAction.HABILIDAD -> {
+                if (actor.skillCooldownLeft > 0 || cur.energy < SKILL_ENERGY_COST) {
+                    val reason = if (actor.skillCooldownLeft > 0) "en recarga (${actor.skillCooldownLeft} ronda(s))" else "falta energía ($SKILL_ENERGY_COST)"
+                    val logged = log(cur, ConsoleTag.SISTEMA, actor.name, "no pudo usar ${actor.roleId.activeSkillName}: $reason. Ataca cuerpo a cuerpo.")
+                    return applySingleNightAction(logged, actor, NightAction.CUERPO, random)
+                }
                 val kills = ((actor.attack / 6f * dmgMult).roundToInt().coerceAtLeast(3) + petStrike).coerceAtMost(nc.hordeRemaining)
                 val bossDmg = if (nc.bossActive) (actor.attack * 1.8f).roundToInt() else 0
                 val healGroup = if (actor.roleId == RoleId.MEDICO || actor.roleId == RoleId.COCINERO) 24 else 0
                 val calmGroup = if (actor.roleId == RoleId.COCINERO || actor.roleId == RoleId.MEDICO) 12 else 0
                 val barrFix = if (actor.roleId == RoleId.MECANICO) 90 else 0
                 cur = cur.copy(
+                    energy = (cur.energy - SKILL_ENERGY_COST).coerceAtLeast(0),
                     barricadeHp = (cur.barricadeHp + barrFix).coerceAtMost(cur.barricadeMaxHp),
                     survivors = cur.survivors.map { s ->
                         when {
@@ -933,7 +946,7 @@ object ConsoleTurnEngine {
                         killsThisNight = nc.killsThisNight + kills
                     )
                 )
-                return log(cur, ConsoleTag.ACCION, actor.name, "activa ${actor.roleId.activeSkillName}: -$kills infectados${if (healGroup > 0) ", +$healGroup HP grupo" else ""}${if (barrFix > 0) ", +$barrFix barricada" else ""}.")
+                return log(cur, ConsoleTag.ACCION, actor.name, "activa ${actor.roleId.activeSkillName} (-$SKILL_ENERGY_COST energía, CD ${actor.roleId.skillCooldownTurns}r): -$kills infectados${if (healGroup > 0) ", +$healGroup HP grupo" else ""}${if (barrFix > 0) ", +$barrFix barricada" else ""}.")
             }
             NightAction.CURAR -> {
                 val target = cur.survivors.filter { it.lifeStatus == LifeStatus.VIVO }.minByOrNull { it.hp.toFloat() / it.maxHp } ?: actor

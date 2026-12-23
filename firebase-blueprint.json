@@ -1,0 +1,68 @@
+{
+  "entities": {
+    "OnlineRoom": {
+      "title": "OnlineRoom",
+      "description": "Sala multijugador por internet con código de 6 caracteres (hasta 4 jugadores humanos + IA hasta 8 sobrevivientes).",
+      "type": "object",
+      "properties": {
+        "roomCode": { "type": "string", "description": "Código único de la sala (4-10 caracteres alfanuméricos)." },
+        "roomName": { "type": "string", "description": "Nombre visible del refugio/sala." },
+        "hostUid": { "type": "string", "description": "UID del anfitrión creador de la sala (inmutable)." },
+        "memberUids": { "type": "array", "description": "Lista acotada de UIDs miembros (1 a 4 jugadores)." },
+        "memberNames": { "type": "array", "description": "Lista acotada de nombres visibles de los miembros." },
+        "status": { "type": "string", "enum": ["WAITING", "IN_PROGRESS", "FINISHED"], "description": "Estado actual de la sala." },
+        "betrayalEnabled": { "type": "boolean", "description": "Permite sabotaje/traición opcional." },
+        "snapshotJson": { "type": "string", "description": "Estado sincronizado serializado de la partida." },
+        "revision": { "type": "integer", "description": "Contador incremental de revisiones del estado." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Servidor: FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Servidor: FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "roomCode",
+        "roomName",
+        "hostUid",
+        "memberUids",
+        "memberNames",
+        "status",
+        "betrayalEnabled",
+        "snapshotJson",
+        "revision",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomAction": {
+      "title": "RoomAction",
+      "description": "Comando de turno enviado por un jugador miembro para ser aplicado en orden por el anfitrión.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "description": "UID del jugador emisor." },
+        "senderName": { "type": "string", "description": "Nombre visible del jugador emisor." },
+        "hostUid": { "type": "string", "description": "UID del anfitrión de la sala (denormalizado para consultas seguras)." },
+        "actionType": { "type": "string", "description": "Tipo de acción enviada al motor." },
+        "payloadJson": { "type": "string", "description": "Datos compactos de la acción." },
+        "processed": { "type": "boolean", "description": "Indica si el anfitrión ya procesó esta acción." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Servidor: FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "senderUid",
+        "senderName",
+        "hostUid",
+        "actionType",
+        "payloadJson",
+        "processed",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomCode}": {
+      "schema": { "$ref": "#/entities/OnlineRoom" },
+      "description": "Salas multijugador online identificadas por código de sala."
+    },
+    "/rooms/{roomCode}/actions/{actionId}": {
+      "schema": { "$ref": "#/entities/RoomAction" },
+      "description": "Cola de jugadas enviadas por miembros de la sala."
+    }
+  }
+}

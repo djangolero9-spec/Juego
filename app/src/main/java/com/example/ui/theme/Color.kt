@@ -2,28 +2,34 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Atompunk + Cassettepunk CRT palette
-val CrtVoid = Color(0xFF0B0E0F)
-val CrtSurface = Color(0xFF13191B)
-val CrtSurfaceElevated = Color(0xFF1B2326)
-val CrtSurfaceHigh = Color(0xFF232D31)
-val CrtBorder = Color(0xFF2D3A3E)
+// Luminous 1986 Retropunk CRT palette (depth & contrast over flat pitch-black)
+val CrtVoid = Color(0xFF0A1114)
+val CrtSurface = Color(0xFF121E23)
+val CrtSurfaceElevated = Color(0xFF1A2A31)
+val CrtSurfaceHigh = Color(0xFF233740)
+val CrtBorder = Color(0xFF2E4752)
 
-val NixieAmber = Color(0xFFFFB347)
-val NixieAmberDim = Color(0xFFB57622)
-val NixieAmberContainer = Color(0xFF3A2811)
+val NixieAmber = Color(0xFFFFB84D)
+val NixieAmberDim = Color(0xFFC07F24)
+val NixieAmberContainer = Color(0xFF3E2B10)
 
-val PhosphorMint = Color(0xFF4EF0A8)
-val PhosphorMintDim = Color(0xFF278D60)
-val PhosphorMintContainer = Color(0xFF103224)
+val PhosphorMint = Color(0xFF4EF5A9)
+val PhosphorMintDim = Color(0xFF259264)
+val PhosphorMintContainer = Color(0xFF0E3829)
 
-val NeonCoral = Color(0xFFFF5E7E)
-val NeonCoralContainer = Color(0xFF3F1620)
+val NeonCoral = Color(0xFFFF6184)
+val NeonCoralContainer = Color(0xFF441823)
 
-val RadOchre = Color(0xFFE8C547)
-val RadOchreContainer = Color(0xFF362E0F)
+val RadioCyan = Color(0xFF62C8FF)
+val RadioCyanContainer = Color(0xFF123042)
 
-val ParchmentText = Color(0xFFEAE5D9)
-val MutedAshText = Color(0xFF9AA6A3)
-val DimSlateText = Color(0xFF6B7774)
-val PureInk = Color(0xFF0B0E0F)
+val VhsViolet = Color(0xFFBF92FF)
+val VhsVioletContainer = Color(0xFF2B1C42)
+
+val RadOchre = Color(0xFFF0CB4A)
+val RadOchreContainer = Color(0xFF3A310E)
+
+val ParchmentText = Color(0xFFF2ECE1)
+val MutedAshText = Color(0xFFA7B8B6)
+val DimSlateText = Color(0xFF758784)
+val PureInk = Color(0xFF080D0F)

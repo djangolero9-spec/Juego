@@ -20,7 +20,8 @@ private const val TAG = "VoiceAndSfxEngine"
 private const val SAMPLE_RATE = 16000
 
 enum class SfxType {
-    GUNSHOT, SHOTGUN, HIT, CRIT, SKILL, HEAL, ALARM, REPAIR, LEVEL_UP, VICTORY, GAME_OVER, CLICK
+    GUNSHOT, SHOTGUN, HIT, CRIT, SKILL, HEAL, ALARM, REPAIR, LEVEL_UP, VICTORY, GAME_OVER, CLICK,
+    TYPEWRITER, ZOMBIE_GROAN, WOUND, LOOT, GOOD_EVENT, RADIO_STATIC, KIDNAP_SIREN
 }
 
 class VoiceAndSfxEngine(context: Context) {
@@ -122,6 +123,13 @@ class VoiceAndSfxEngine(context: Context) {
             SfxType.VICTORY -> makeArpeggio(listOf(392f, 523f, 659f, 784f), stepMs = 95, amp = 0.28f)
             SfxType.GAME_OVER -> makeArpeggio(listOf(320f, 250f, 195f, 130f), stepMs = 140, amp = 0.30f)
             SfxType.CLICK -> makeTone(durationMs = 35, f0 = 780f, f1 = 540f, amp = 0.16f)
+            SfxType.TYPEWRITER -> makeTone(durationMs = 18, f0 = 980f, f1 = 760f, amp = 0.08f)
+            SfxType.ZOMBIE_GROAN -> makeNoiseBurst(durationMs = 240, amp = 0.34f, startFreq = 140f, endFreq = 62f)
+            SfxType.WOUND -> makeNoiseBurst(durationMs = 135, amp = 0.38f, startFreq = 420f, endFreq = 110f)
+            SfxType.LOOT -> makeArpeggio(listOf(523f, 659f, 784f), stepMs = 55, amp = 0.22f)
+            SfxType.GOOD_EVENT -> makeArpeggio(listOf(440f, 587f, 740f), stepMs = 65, amp = 0.22f)
+            SfxType.RADIO_STATIC -> makeNoiseBurst(durationMs = 160, amp = 0.18f, startFreq = 1800f, endFreq = 650f)
+            SfxType.KIDNAP_SIREN -> makeArpeggio(listOf(660f, 440f, 660f, 440f), stepMs = 110, amp = 0.30f)
         }
     }
 

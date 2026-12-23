@@ -70,6 +70,8 @@ private fun FrecuenciaCeroApp(
                     state = state,
                     onContinueRun = vm::continueSavedRun,
                     onPlaySolo = vm::startSoloRun,
+                    onHostOnline = { vm.openOnlineLobby(asHost = true) },
+                    onJoinOnline = { vm.openOnlineLobby(asHost = false) },
                     onHostWifi = vm::openHostLobby,
                     onJoinWifi = vm::openJoinLobby,
                     onOpenEquipment = { openEquipmentFrom(AppScreen.TITLE) },
@@ -99,19 +101,22 @@ private fun FrecuenciaCeroApp(
 
                 AppScreen.LOBBY -> {
                     BackHandler {
-                        vm.leaveLan()
+                        vm.leaveAllMultiplayer()
                         vm.navigate(AppScreen.TITLE)
                     }
                     LanLobbyScreen(
                         state = state,
                         onBack = {
-                            vm.leaveLan()
+                            vm.leaveAllMultiplayer()
                             vm.navigate(AppScreen.TITLE)
                         },
                         onLobbyOptionsChange = vm::setLobbyOptions,
                         onConnectToHost = vm::connectToHost,
                         onLaunchHost = vm::launchHostMatch,
                         onEnterClient = vm::enterMatchAsClient,
+                        onCreateOnlineRoom = vm::createOnlineRoom,
+                        onJoinOnlineRoom = vm::joinOnlineRoom,
+                        onLaunchOnlineHost = vm::launchOnlineHostMatch,
                         onDismissError = vm::dismissError
                     )
                 }
@@ -121,13 +126,16 @@ private fun FrecuenciaCeroApp(
                         if (state.activeTab != ConsoleTab.CONSOLA) {
                             vm.selectTab(ConsoleTab.CONSOLA)
                         } else {
-                            vm.leaveLan()
+                            vm.leaveAllMultiplayer()
                             vm.navigate(AppScreen.TITLE)
                         }
                     }
                     ConsoleGameScreen(
                         state = state,
                         onSelectTab = vm::selectTab,
+                        onSelectDayStage = vm::setDayStage,
+                        onSelectSpeed = vm::setNarrativeSpeed,
+                        onSkipTypewriter = vm::skipTypewriter,
                         onRequestAiEvent = vm::requestTurnAiEvent,
                         onResolveEventChoice = vm::resolveDayEventChoice,
                         onUpgradeRoom = vm::upgradeRoom,
@@ -142,7 +150,7 @@ private fun FrecuenciaCeroApp(
                         onSurrender = vm::surrenderCampaign,
                         onOpenEquipment = { openEquipmentFrom(AppScreen.CONSOLE_GAME) },
                         onExitToTitle = {
-                            vm.leaveLan()
+                            vm.leaveAllMultiplayer()
                             vm.navigate(AppScreen.TITLE)
                         },
                         onDismissError = vm::dismissError,

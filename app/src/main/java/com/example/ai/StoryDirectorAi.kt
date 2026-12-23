@@ -30,21 +30,21 @@ class StoryDirectorAi {
 
     private val eventSchema = com.google.firebase.ai.type.Schema.obj(
         properties = mapOf(
-            "title" to com.google.firebase.ai.type.Schema.string(description = "Título corto en español, máx 6 palabras"),
-            "speaker" to com.google.firebase.ai.type.Schema.string(description = "Quién habla"),
-            "story" to com.google.firebase.ai.type.Schema.string(description = "2-3 frases estilo consola zombie 1986 en español"),
+            "title" to com.google.firebase.ai.type.Schema.string(description = "Título evocador en español, máx 6 palabras"),
+            "speaker" to com.google.firebase.ai.type.Schema.string(description = "Quién transmite o protagoniza"),
+            "story" to com.google.firebase.ai.type.Schema.string(description = "4 a 6 frases intensas y atmosféricas de supervivencia en búnker fijo 1986 en español, con detalles sensoriales (radio, frío, olor a óxido, pasos tras la puerta) y tensión entre los sobrevivientes"),
             "weather" to com.google.firebase.ai.type.Schema.enumeration(
                 values = listOf("DESPEJADO", "LLUVIA_ACIDA", "NIEBLA_DENSA", "APAGON", "TORMENTA_RAD")
             ),
             "choices" to com.google.firebase.ai.type.Schema.array(
                 items = com.google.firebase.ai.type.Schema.obj(
                     properties = mapOf(
-                        "label" to com.google.firebase.ai.type.Schema.string(description = "Acción breve"),
-                        "result" to com.google.firebase.ai.type.Schema.string(description = "1 frase de consecuencia"),
+                        "label" to com.google.firebase.ai.type.Schema.string(description = "Acción clara y breve"),
+                        "result" to com.google.firebase.ai.type.Schema.string(description = "2 a 3 frases descriptivas con la consecuencia dramática y cómo afecta al grupo"),
                         "food" to com.google.firebase.ai.type.Schema.integer(description = "-2 a 4"),
                         "water" to com.google.firebase.ai.type.Schema.integer(description = "-2 a 4"),
-                        "energy" to com.google.firebase.ai.type.Schema.integer(description = "-4 a 8"),
-                        "scrap" to com.google.firebase.ai.type.Schema.integer(description = "-8 a 20"),
+                        "energy" to com.google.firebase.ai.type.Schema.integer(description = "-5 a 8"),
+                        "scrap" to com.google.firebase.ai.type.Schema.integer(description = "-8 a 22"),
                         "ammo" to com.google.firebase.ai.type.Schema.integer(description = "-6 a 14"),
                         "med" to com.google.firebase.ai.type.Schema.integer(description = "-1 a 2"),
                         "antibiotic" to com.google.firebase.ai.type.Schema.integer(description = "-1 a 1"),
@@ -54,11 +54,11 @@ class StoryDirectorAi {
                         "hp" to com.google.firebase.ai.type.Schema.integer(description = "-18 a 12"),
                         "stress" to com.google.firebase.ai.type.Schema.integer(description = "-15 a 20"),
                         "requestItem" to com.google.firebase.ai.type.Schema.enumeration(
-                            values = listOf("", "COMIDA", "AGUA", "BOTIQUIN", "ANTIBIOTICO", "CALMANTE", "MUNICION")
+                            values = listOf("NINGUNO", "COMIDA", "AGUA", "BOTIQUIN", "ANTIBIOTICO", "CALMANTE", "MUNICION")
                         )
                     )
                 ),
-                description = "Exactamente 3 decisiones"
+                description = "Exactamente 3 decisiones contrastadas"
             )
         )
     )
@@ -69,15 +69,15 @@ class StoryDirectorAi {
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
                 responseSchema = eventSchema
-                maxOutputTokens = 1024
+                maxOutputTokens = 1536
                 thinkingConfig = thinkingConfig {
                     thinkingLevel = ThinkingLevel.MINIMAL
                 }
             },
             systemInstruction = content {
                 text(
-                    "Narrador conciso de consola zombie en refugio fijo 1986 en español (8 sobrevivientes, 50 noches). " +
-                        "Usa tono tenso, directo y con consecuencias hacia otros compañeros. Sin markdown."
+                    "Eres el narrador de Frecuencia Cero, una crónica interactiva de supervivencia en un refugio fijo de 1986 en español (8 sobrevivientes, 50 noches). " +
+                        "Escribe escenas envolventes, largas, tensas y humanas, estilo novela ochentera de terror y radio analógica, con consecuencias reales sobre recursos y compañeros. Sin markdown ni menciones a IA."
                 )
             }
         )
@@ -89,11 +89,13 @@ class StoryDirectorAi {
         onStreamText: ((String) -> Unit)? = null
     ): Result<DayEventState> {
         val alive = run.livingSurvivors().size
+        val mates = run.livingSurvivors().filter { it.id != actor.id }.take(3).joinToString(", ") { "${it.name}(${it.roleId.shortCode})" }
         val prompt = """
             Noche ${run.nightNumber}/50 | ${GameCatalog.chapterTitle(run.nightNumber)}
-            Turno: ${actor.name}(${actor.roleId.shortCode},HP:${actor.hp}/${actor.maxHp},Estres:${actor.stress},Med:${actor.medicalStatus.label}).
-            Bunker($alive/8 vivos): Com:${run.food},Ag:${run.water},En:${run.energy},Mun:${run.ammo},Ch:${run.sharedScrap},Bot:${run.medkits},Ant:${run.antibiotics},Calm:${run.calmingItems},Barr:${run.barricadeHp}/${run.barricadeMaxHp}.
-            Crea un evento de turno en búnker fijo con 3 opciones; al menos una puede usar requestItem para pedir ayuda a compañeros.
+            Protagonista: ${actor.name} (${actor.roleId.displayName}, HP:${actor.hp}/${actor.maxHp}, Estrés:${actor.stress}, Hambre:${actor.hunger}, Sed:${actor.thirst}, Med:${actor.medicalStatus.label}).
+            Compañeros cerca: ${mates.ifBlank { "ninguno" }}.
+            Refugio fijo ($alive/8 vivos): Comida:${run.food}, Agua:${run.water}, Energía:${run.energy}, Munición:${run.ammo}, Chatarra:${run.sharedScrap}, Botiquines:${run.medkits}, Antibióticos:${run.antibiotics}, Calmantes:${run.calmingItems}, Barricada:${run.barricadeHp}/${run.barricadeMaxHp}.
+            Narra un suceso rico y tenso (4-6 frases) dentro del refugio fijo con 3 decisiones muy distintas; usa requestItem='NINGUNO' cuando no requiera pedir ayuda, o el recurso exacto en al menos una opción para pedir apoyo a compañeros.
         """.trimIndent()
 
         return try {
@@ -103,18 +105,18 @@ class StoryDirectorAi {
                     val delta = chunk.text
                     if (!delta.isNullOrEmpty()) {
                         sb.append(delta)
-                        onStreamText?.invoke("Sintonizando consola IA... (${sb.length}b)")
+                        onStreamText?.invoke("Sintonizando FM-86... (${sb.length} bytes)")
                     }
                 }
                 sb.toString()
             }
             if (rawJson.isBlank()) {
-                return Result.failure(IllegalStateException("La señal IA volvió vacía."))
+                return Result.failure(IllegalStateException("La transmisión de radio llegó en silencio."))
             }
             Result.success(parseEvent(rawJson, run.nightNumber, actor))
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "Turn event AI timed out", e)
-            Result.failure(IllegalStateException("Tiempo agotado contactando Gemini Flash-Lite."))
+            Result.failure(IllegalStateException("La frecuencia FM-86 tardó demasiado. Reintenta."))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -128,6 +130,8 @@ class StoryDirectorAi {
         val arr = obj.getJSONArray("choices")
         val choices = (0 until arr.length()).map { i ->
             val c = arr.getJSONObject(i)
+            val rawReq = c.optString("requestItem", "NINGUNO").trim().uppercase()
+            val mappedReq = if (rawReq == "NINGUNO" || rawReq.isBlank()) "" else rawReq
             DayChoiceState(
                 id = "dc_${UUID.randomUUID().toString().take(8)}",
                 label = c.getString("label"),
@@ -144,7 +148,7 @@ class StoryDirectorAi {
                 noiseDelta = c.optInt("noise", 0),
                 hpDelta = c.optInt("hp", 0),
                 stressDelta = c.optInt("stress", 0),
-                requestHelpItem = c.optString("requestItem", "")
+                requestHelpItem = mappedReq
             )
         }
         return DayEventState(
@@ -153,7 +157,7 @@ class StoryDirectorAi {
             actorId = actor.id,
             actorName = actor.name,
             title = obj.getString("title").uppercase(),
-            speakerName = obj.optString("speaker", "Radio 86"),
+            speakerName = obj.optString("speaker", "FM-86"),
             story = obj.getString("story"),
             weatherHint = obj.optString("weather", "DESPEJADO"),
             choices = choices
