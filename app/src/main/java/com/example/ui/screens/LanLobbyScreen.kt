@@ -40,6 +40,7 @@ fun LanLobbyScreen(
     onCreateOnlineRoom: () -> Unit,
     onJoinOnlineRoom: (String) -> Unit,
     onLaunchOnlineHost: () -> Unit,
+    onOnlineAuthChanged: () -> Unit,
     onDismissError: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -61,7 +62,10 @@ fun LanLobbyScreen(
             GoogleAuthHelper.attemptAutoSignIn(
                 context = context,
                 scope = scope,
-                onAuthSuccess = { authError = null },
+                onAuthSuccess = {
+                    authError = null
+                    onOnlineAuthChanged()
+                },
                 onUnauthenticated = {}
             )
         }
@@ -147,7 +151,11 @@ fun LanLobbyScreen(
                                     GoogleAuthHelper.signInWithGoogle(
                                         context = context,
                                         scope = scope,
-                                        onAuthSuccess = { signingIn = false },
+                                        onAuthSuccess = {
+                                            signingIn = false
+                                            authError = null
+                                            onOnlineAuthChanged()
+                                        },
                                         onAuthError = { msg ->
                                             signingIn = false
                                             authError = msg
@@ -166,6 +174,35 @@ fun LanLobbyScreen(
                                     Icon(Icons.Default.AccountCircle, contentDescription = null)
                                     Spacer(Modifier.width(8.dp))
                                     Text("INICIAR SESIÓN CON GOOGLE", fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            if (authError != null) {
+                                val appSha1 = remember { GoogleAuthHelper.getSigningSha1(context) }
+                                var shaCopied by remember { mutableStateOf(false) }
+                                if (!appSha1.isNullOrBlank()) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                                            cm?.setPrimaryClip(android.content.ClipData.newPlainText("SHA-1", appSha1))
+                                            shaCopied = true
+                                        },
+                                        border = BorderStroke(1.dp, if (shaCopied) PhosphorMint else NixieAmber),
+                                        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("copy_sha1_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (shaCopied) Icons.Default.Check else Icons.Default.ContentCopy,
+                                            contentDescription = "Copiar SHA-1",
+                                            tint = if (shaCopied) PhosphorMint else NixieAmber,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = if (shaCopied) "SHA-1 COPIADO" else "COPIAR SHA-1 PARA FIREBASE",
+                                            color = if (shaCopied) PhosphorMint else NixieAmber,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }

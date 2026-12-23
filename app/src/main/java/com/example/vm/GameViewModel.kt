@@ -566,6 +566,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     // --- Online Cloud Rooms (Firebase Firestore) ---
+    fun refreshOnlineAuthState() {
+        val u = Firebase.auth.currentUser
+        _uiState.update {
+            it.copy(
+                onlineSignedIn = u != null,
+                onlineUserName = u?.displayName ?: u?.email?.substringBefore("@") ?: ""
+            )
+        }
+    }
+
     fun createOnlineRoom() {
         val s = _uiState.value
         val prof = s.profile

@@ -42,11 +42,16 @@ jobs:
         run: |
           if [ -s debug.keystore.base64 ]; then
             tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+            echo "debug.keystore cargado desde debug.keystore.base64."
+          else
+            echo "::warning::debug.keystore.base64 no está en GitHub; se generará una firma debug distinta (puede romper Google Sign-In si su SHA-1 no está en Firebase Console)."
           fi
           if [ ! -s debug.keystore ]; then
             rm -f debug.keystore
             keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
+          SHA1=$(keytool -list -v -keystore debug.keystore -storepass android -alias androiddebugkey | grep -m1 'SHA1:' | awk '{print $2}')
+          echo "SHA-1 de firma APK: $SHA1"
 
       - name: Dar permisos a gradlew
         run: chmod +x gradlew

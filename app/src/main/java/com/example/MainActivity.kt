@@ -117,6 +117,7 @@ private fun FrecuenciaCeroApp(
                         onCreateOnlineRoom = vm::createOnlineRoom,
                         onJoinOnlineRoom = vm::joinOnlineRoom,
                         onLaunchOnlineHost = vm::launchOnlineHostMatch,
+                        onOnlineAuthChanged = vm::refreshOnlineAuthState,
                         onDismissError = vm::dismissError
                     )
                 }

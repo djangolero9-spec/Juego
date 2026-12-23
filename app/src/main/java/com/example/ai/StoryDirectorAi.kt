@@ -121,7 +121,15 @@ class StoryDirectorAi {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Turn event AI failed", e)
-            Result.failure(e)
+            val raw = e.localizedMessage.orEmpty()
+            val friendly = when {
+                raw.contains("app check", ignoreCase = true) || raw.contains("attestation", ignoreCase = true) ->
+                    "El APK de depuración no tiene el token de App Check registrado en Firebase. Pulsa 'Ir directo a Acción →' para seguir jugando o prueba las transmisiones desde la vista previa de AI Studio."
+                raw.contains("network", ignoreCase = true) || raw.contains("unable to resolve host", ignoreCase = true) ->
+                    "Sin conexión a internet para sintonizar FM-86. Puedes continuar con 'Ir directo a Acción →'."
+                else -> raw.ifBlank { "No se pudo recibir la transmisión de hoy. Reintenta." }
+            }
+            Result.failure(IllegalStateException(friendly, e))
         }
     }
 
