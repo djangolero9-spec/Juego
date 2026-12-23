@@ -1,7 +1,7 @@
 package com.example.vm
 
 import android.app.Application
-import android.util.Log
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.SfxType
@@ -10,13 +10,6 @@ import com.example.data.*
 import com.example.net.LanClient
 import com.example.net.LanHostServer
 import com.example.net.LanProtocol
-import com.example.net.OnlineRoomDoc
-import com.example.net.OnlineRoomRepository
-import com.example.net.RoomActionDoc
-import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
@@ -27,12 +20,15 @@ enum class AppScreen {
 }
 
 enum class ConsoleTab(val label: String) {
-    CONSOLA("Tablero"),
-    REFUGIO("Refugio")
+    CONSOLA("Tablero")
+}
+
+enum class FloatingPanel {
+    NONE, EXPLORE, SUPPLIES, REFUGIO, ACTIONS
 }
 
 enum class NetMode {
-    SOLO, HOST, CLIENT, ONLINE_HOST, ONLINE_CLIENT
+    SOLO, HOST, CLIENT
 }
 
 data class SavedCampaignSlot(
@@ -49,12 +45,18 @@ data class SavedCampaignSlot(
 data class GameUiState(
     val screen: AppScreen = AppScreen.TITLE,
     val activeTab: ConsoleTab = ConsoleTab.CONSOLA,
+    val openPanel: FloatingPanel = FloatingPanel.NONE,
     val dayStage: DayStage = DayStage.SITUACION,
     val selectedExploreTier: Int = 1,
+    val exploreTierPicked: Boolean = false,
     val netMode: NetMode = NetMode.SOLO,
+    val activeProfileSlot: Int = 1,
+    val profileSlots: List<ProfileSlotItem> = emptyList(),
+    val needsFirstProfileSetup: Boolean = false,
+    val showOptionsDialog: Boolean = false,
+    val showCreateProfileSlot: Int? = null,
     val profile: PlayerProfileState = PlayerProfileState(),
     val run: RunSnapshot? = null,
-    // Chronological revealed entries (oldest first, newest at bottom like a live console)
     val visibleConsoleLog: List<ConsoleEntry> = emptyList(),
     val typingEntry: ConsoleEntry? = null,
     val typingText: String = "",
@@ -64,33 +66,32 @@ data class GameUiState(
     val discoveredRooms: List<DiscoveredRoom> = emptyList(),
     val hostIp: String = "127.0.0.1",
     val hostPort: Int = LanProtocol.DEFAULT_PORT,
+    val lastLanIp: String = "",
+    val lastLanPort: Int = LanProtocol.DEFAULT_PORT,
     val connectedCount: Int = 1,
     val lobbyRoomName: String = "Búnker-86",
     val lobbyBetrayalEnabled: Boolean = true,
     val clientConnecting: Boolean = false,
     val clientConnected: Boolean = false,
-    // Online Cloud Multiplayer (Firebase Firestore + Google Sign-In)
-    val onlineSignedIn: Boolean = false,
-    val onlineUserName: String = "",
-    val onlineRoomCode: String = "",
-    val onlineRoom: OnlineRoomDoc? = null,
-    val onlineBusy: Boolean = false,
     val isAiLoading: Boolean = false,
     val aiStatus: String = "",
     val errorBanner: String? = null,
     val toast: String? = null,
     val soundEnabled: Boolean = true,
-    val voiceEnabled: Boolean = true
+    val musicEnabled: Boolean = true,
+    val voiceEnabled: Boolean = false,
+    val graphicsQuality: GraphicsQuality = GraphicsQuality.ALTA
 ) {
-    val isAnyClient: Boolean get() = netMode == NetMode.CLIENT || netMode == NetMode.ONLINE_CLIENT
-    val isAnyHost: Boolean get() = netMode == NetMode.HOST || netMode == NetMode.ONLINE_HOST
+    val isAnyClient: Boolean get() = netMode == NetMode.CLIENT
+    val isAnyHost: Boolean get() = netMode == NetMode.HOST
     val isConsoleWriting: Boolean get() = typingEntry != null || queuedEntriesCount > 0
+    val hasLastLanSession: Boolean get() = lastLanIp.isNotBlank()
 }
 
 class GameViewModel(application: Application) : AndroidViewModel(application) {
+    private val prefs = application.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val db = GameDatabase.getInstance(application)
     private val repo = GameRepository(db.gameDao())
-    private val onlineRepo = OnlineRoomRepository(application)
     val audio = VoiceAndSfxEngine(application)
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -103,25 +104,18 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private var aiRequestJob: Job? = null
 
     private companion object {
-        const val TYPEWRITER_CHAR_DELAY_MS = 26L
-        const val TYPEWRITER_ENTRY_PAUSE_MS = 750L
-        const val AI_STEP_DELAY_MS = 750L
-    }
-
-    private var onlineRoomJob: Job? = null
-    private var onlineActionsJob: Job? = null
-    private var onlineRevision: Long = 0L
-    private var onlineHostUid: String = ""
-    private val processedActionIds = HashSet<String>()
-
-    private val authListener = FirebaseAuth.AuthStateListener { auth ->
-        val u = auth.currentUser
-        _uiState.update {
-            it.copy(
-                onlineSignedIn = u != null,
-                onlineUserName = u?.displayName ?: u?.email?.substringBefore("@") ?: ""
-            )
-        }
+        const val PREFS_NAME = "frecuencia_cero_prefs"
+        const val KEY_ACTIVE_SLOT = "active_profile_slot"
+        const val KEY_SOUND = "sound_enabled"
+        const val KEY_MUSIC = "music_enabled"
+        const val KEY_VOICE = "voice_enabled"
+        const val KEY_GRAPHICS = "graphics_quality"
+        const val KEY_LAST_LAN_IP = "last_lan_ip"
+        const val KEY_LAST_LAN_PORT = "last_lan_port"
+        const val KEY_SETUP_DONE = "first_profile_setup_done"
+        const val TYPEWRITER_CHAR_DELAY_MS = 32L
+        const val TYPEWRITER_ENTRY_PAUSE_MS = 850L
+        const val AI_STEP_DELAY_MS = 850L
     }
 
     private val hostServer = LanHostServer(
@@ -141,17 +135,64 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     init {
-        Firebase.auth.addAuthStateListener(authListener)
-        val u = Firebase.auth.currentUser
+        val savedSound = prefs.getBoolean(KEY_SOUND, true)
+        val savedMusic = prefs.getBoolean(KEY_MUSIC, true)
+        val savedVoice = prefs.getBoolean(KEY_VOICE, false)
+        val savedGfx = runCatching {
+            GraphicsQuality.valueOf(prefs.getString(KEY_GRAPHICS, GraphicsQuality.ALTA.name) ?: GraphicsQuality.ALTA.name)
+        }.getOrDefault(GraphicsQuality.ALTA)
+        val savedSlot = prefs.getInt(KEY_ACTIVE_SLOT, 1).coerceIn(1, 3)
+        val lastIp = prefs.getString(KEY_LAST_LAN_IP, "").orEmpty()
+        val lastPort = prefs.getInt(KEY_LAST_LAN_PORT, LanProtocol.DEFAULT_PORT)
+
+        audio.soundEnabled = savedSound
+        audio.musicEnabled = savedMusic
+        audio.voiceEnabled = savedVoice
+
         _uiState.update {
             it.copy(
-                onlineSignedIn = u != null,
-                onlineUserName = u?.displayName ?: u?.email?.substringBefore("@") ?: ""
+                activeProfileSlot = savedSlot,
+                soundEnabled = savedSound,
+                musicEnabled = savedMusic,
+                voiceEnabled = savedVoice,
+                graphicsQuality = savedGfx,
+                lastLanIp = lastIp,
+                lastLanPort = lastPort
             )
         }
+
         viewModelScope.launch {
-            val loaded = repo.loadOrCreateProfile()
-            _uiState.update { it.copy(profile = loaded) }
+            val all = repo.loadAllProfiles()
+            val setupDone = prefs.getBoolean(KEY_SETUP_DONE, false)
+            if (all.isEmpty() && !setupDone) {
+                _uiState.update {
+                    it.copy(
+                        profileSlots = emptyList(),
+                        needsFirstProfileSetup = true,
+                        showCreateProfileSlot = 1
+                    )
+                }
+            } else {
+                val activeSlot = all.firstOrNull { it.slot == savedSlot }?.slot
+                    ?: all.firstOrNull()?.slot
+                    ?: 1
+                val loaded = repo.loadOrCreateProfile(activeSlot)
+                val updatedAll = repo.loadAllProfiles()
+                prefs.edit().putInt(KEY_ACTIVE_SLOT, activeSlot).putBoolean(KEY_SETUP_DONE, true).apply()
+                _uiState.update {
+                    it.copy(
+                        activeProfileSlot = activeSlot,
+                        profile = loaded,
+                        profileSlots = updatedAll,
+                        needsFirstProfileSetup = false
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
+            repo.allProfilesFlow.collect { slots ->
+                _uiState.update { it.copy(profileSlots = slots) }
+            }
         }
         viewModelScope.launch {
             repo.latestRunSummaryFlow.collect { sum -> _uiState.update { it.copy(savedRunSummary = sum) } }
@@ -179,45 +220,165 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // --- Options & 3 Persistent Profiles ---
+    fun openOptions() {
+        audio.playSfx(SfxType.CLICK)
+        _uiState.update { it.copy(showOptionsDialog = true) }
+    }
+
+    fun closeOptions() {
+        audio.playSfx(SfxType.CLICK)
+        _uiState.update { it.copy(showOptionsDialog = false) }
+    }
+
+    fun openCreateProfileDialog(slot: Int) {
+        audio.playSfx(SfxType.CLICK)
+        _uiState.update { it.copy(showCreateProfileSlot = slot.coerceIn(1, 3)) }
+    }
+
+    fun closeCreateProfileDialog() {
+        if (_uiState.value.needsFirstProfileSetup) return
+        _uiState.update { it.copy(showCreateProfileSlot = null) }
+    }
+
+    fun createProfileInSlot(slot: Int, alias: String, gender: SurvivorGender, roleId: RoleId) {
+        val safeSlot = slot.coerceIn(1, 3)
+        val cleanAlias = alias.trim().take(18).ifBlank {
+            if (gender == SurvivorGender.MUJER) "Elena" else "Marco"
+        }
+        val base = ProfileProgression.selectRole(
+            PlayerProfileState(
+                playerId = java.util.UUID.randomUUID().toString().take(12),
+                alias = cleanAlias,
+                gender = gender,
+                roleId = roleId,
+                personalScrap = 35
+            ),
+            roleId
+        )
+        prefs.edit().putInt(KEY_ACTIVE_SLOT, safeSlot).putBoolean(KEY_SETUP_DONE, true).apply()
+        audio.playSfx(SfxType.LEVEL_UP)
+        viewModelScope.launch {
+            repo.saveProfile(base, safeSlot)
+            val all = repo.loadAllProfiles()
+            _uiState.update {
+                it.copy(
+                    activeProfileSlot = safeSlot,
+                    profile = base,
+                    profileSlots = all,
+                    needsFirstProfileSetup = false,
+                    showCreateProfileSlot = null,
+                    toast = "Perfil $safeSlot creado: $cleanAlias · ${roleId.displayName}"
+                )
+            }
+        }
+    }
+
+    fun switchProfileSlot(slot: Int) {
+        val safeSlot = slot.coerceIn(1, 3)
+        audio.playSfx(SfxType.CLICK)
+        viewModelScope.launch {
+            val loaded = repo.loadOrCreateProfile(safeSlot)
+            prefs.edit().putInt(KEY_ACTIVE_SLOT, safeSlot).apply()
+            _uiState.update {
+                it.copy(
+                    activeProfileSlot = safeSlot,
+                    profile = loaded,
+                    toast = "Perfil activo: ${loaded.alias} (Nv.${loaded.level})"
+                )
+            }
+        }
+    }
+
+    fun deleteProfileSlot(slot: Int) {
+        val safeSlot = slot.coerceIn(1, 3)
+        val slots = _uiState.value.profileSlots
+        if (slots.size <= 1) {
+            _uiState.update { it.copy(toast = "Debes mantener al menos un perfil activo.") }
+            return
+        }
+        audio.playSfx(SfxType.CLICK)
+        viewModelScope.launch {
+            repo.deleteProfile(safeSlot)
+            val remaining = repo.loadAllProfiles()
+            if (_uiState.value.activeProfileSlot == safeSlot && remaining.isNotEmpty()) {
+                val next = remaining.first()
+                prefs.edit().putInt(KEY_ACTIVE_SLOT, next.slot).apply()
+                _uiState.update {
+                    it.copy(
+                        activeProfileSlot = next.slot,
+                        profile = next.profile,
+                        profileSlots = remaining,
+                        toast = "Perfil $safeSlot eliminado. Activo: ${next.profile.alias}"
+                    )
+                }
+            } else {
+                _uiState.update { it.copy(profileSlots = remaining, toast = "Perfil $safeSlot eliminado.") }
+            }
+        }
+    }
+
     fun toggleSound() {
         val next = !_uiState.value.soundEnabled
         audio.soundEnabled = next
+        prefs.edit().putBoolean(KEY_SOUND, next).apply()
         _uiState.update { it.copy(soundEnabled = next) }
+        if (next) audio.playSfx(SfxType.CLICK)
+    }
+
+    fun toggleMusic() {
+        val next = !_uiState.value.musicEnabled
+        audio.musicEnabled = next
+        prefs.edit().putBoolean(KEY_MUSIC, next).apply()
+        _uiState.update { it.copy(musicEnabled = next) }
     }
 
     fun toggleVoice() {
         val next = !_uiState.value.voiceEnabled
         audio.voiceEnabled = next
+        prefs.edit().putBoolean(KEY_VOICE, next).apply()
         _uiState.update { it.copy(voiceEnabled = next) }
+    }
+
+    fun setGraphicsQuality(quality: GraphicsQuality) {
+        audio.playSfx(SfxType.CLICK)
+        prefs.edit().putString(KEY_GRAPHICS, quality.name).apply()
+        _uiState.update { it.copy(graphicsQuality = quality) }
+    }
+
+    // --- Floating Menus & Navigation ---
+    fun setFloatingPanel(panel: FloatingPanel) {
+        audio.playSfx(SfxType.CLICK)
+        _uiState.update {
+            it.copy(
+                openPanel = panel,
+                exploreTierPicked = if (panel == FloatingPanel.EXPLORE) false else it.exploreTierPicked
+            )
+        }
+    }
+
+    fun closeFloatingPanel() {
+        audio.playSfx(SfxType.CLICK)
+        _uiState.update { it.copy(openPanel = FloatingPanel.NONE, exploreTierPicked = false) }
     }
 
     fun selectExploreTier(tier: Int) {
         audio.playSfx(SfxType.CLICK)
-        _uiState.update { it.copy(selectedExploreTier = tier.coerceIn(1, 5)) }
+        _uiState.update { it.copy(selectedExploreTier = tier.coerceIn(1, 5), exploreTierPicked = true) }
+    }
+
+    fun resetExploreTierPick() {
+        audio.playSfx(SfxType.CLICK)
+        _uiState.update { it.copy(exploreTierPicked = false) }
     }
 
     fun setDayStage(stage: DayStage) {
-        val run = _uiState.value.run
-        if (run != null && run.phase == GamePhase.DIA) {
-            val eventResolved = run.dayEvent?.resolved == true
-            if (stage == DayStage.ACCION && !eventResolved) {
-                _uiState.update { it.copy(toast = "Primero resuelve la Situación del Día.") }
-                return
-            }
-            if (stage == DayStage.CIERRE && (!eventResolved || !run.mainActionTaken)) {
-                val msg = if (!eventResolved) "Primero resuelve la Situación del Día."
-                else "Elige una Acción Principal (Explorar Exterior, Descansar, Guardia o Reforzar) antes del cierre."
-                _uiState.update { it.copy(toast = msg) }
-                return
-            }
-        }
-        audio.playSfx(SfxType.CLICK)
         _uiState.update { it.copy(dayStage = stage) }
     }
 
     fun navigate(screen: AppScreen) {
         audio.playSfx(SfxType.CLICK)
-        _uiState.update { it.copy(screen = screen, errorBanner = null) }
+        _uiState.update { it.copy(screen = screen, errorBanner = null, openPanel = FloatingPanel.NONE) }
     }
 
     fun selectTab(tab: ConsoleTab) {
@@ -237,9 +398,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun emitConsoleSyncedToast(msg: String) {
         if (msg.isBlank()) return
         if (_uiState.value.isConsoleWriting || pendingQueue.isNotEmpty()) {
-            if (pendingToasts.lastOrNull() != msg) {
-                pendingToasts.addLast(msg)
-            }
+            if (pendingToasts.lastOrNull() != msg) pendingToasts.addLast(msg)
         } else {
             _uiState.update { it.copy(toast = msg) }
         }
@@ -249,8 +408,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (_uiState.value.isConsoleWriting || pendingQueue.isNotEmpty()) return
         if (_uiState.value.toast != null) return
         if (pendingToasts.isNotEmpty()) {
-            val next = pendingToasts.removeFirst()
-            _uiState.update { it.copy(toast = next) }
+            _uiState.update { it.copy(toast = pendingToasts.removeFirst()) }
         }
     }
 
@@ -331,11 +489,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 val txt = entry.text
                 var idx = 0
-                val step = 1
                 while (idx < txt.length) {
-                    idx = (idx + step).coerceAtMost(txt.length)
+                    idx = (idx + 1).coerceAtMost(txt.length)
                     _uiState.update { it.copy(typingText = txt.substring(0, idx)) }
-                    if (idx % 6 == 0) {
+                    if (idx % 7 == 0) {
                         audio.playSfx(SfxType.TYPEWRITER)
                     }
                     delay(TYPEWRITER_CHAR_DELAY_MS)
@@ -354,7 +511,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             }
             flushPendingToastIfReady()
             if (_uiState.value.run?.runEnded == true && _uiState.value.screen == AppScreen.CONSOLE_GAME) {
-                delay(850L)
+                delay(900L)
                 _uiState.update { it.copy(screen = AppScreen.GAME_OVER) }
             } else {
                 scheduleLiveAiLoopIfNeeded()
@@ -367,48 +524,31 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val sfx = when {
             entry.tag == ConsoleTag.SECUESTRO -> SfxType.KIDNAP_SIREN
             entry.tag == ConsoleTag.MUERTE -> SfxType.GAME_OVER
-            entry.tag == ConsoleTag.INFECCION || "mordido" in lower || "emboscada" in lower -> SfxType.WOUND
-            entry.tag == ConsoleTag.COMBATE && ("abate" in lower || "elimina" in lower) -> SfxType.ZOMBIE_GROAN
-            entry.tag == ConsoleTag.COMBATE -> SfxType.GUNSHOT
-            entry.tag == ConsoleTag.BOTIN -> SfxType.LOOT
-            entry.tag == ConsoleTag.AMANECER || entry.tag == ConsoleTag.ACEPTADA -> SfxType.GOOD_EVENT
+            entry.tag == ConsoleTag.INFECCION || "mordida" in lower || "mordió" in lower -> SfxType.BITE
+            "sangrado" in lower || "fractura" in lower || "herida" in lower -> SfxType.WOUND
+            "sv" in lower && "+" in entry.text -> SfxType.RADIATION_GEIGER
+            "abatid" in lower -> SfxType.ZOMBIE_KILL
+            entry.tag == ConsoleTag.COMBATE && "golpe" in lower -> SfxType.MELEE_HIT
+            entry.tag == ConsoleTag.COMBATE && "dispar" in lower -> SfxType.RIFLE
+            entry.tag == ConsoleTag.AMANECER -> SfxType.DAWN
+            entry.tag == ConsoleTag.BOTIN || entry.tag == ConsoleTag.GANANCIA -> SfxType.LOOT
+            entry.tag == ConsoleTag.HISTORIA && "carta" in lower -> SfxType.CARD_FLIP
             entry.tag == ConsoleTag.HISTORIA -> SfxType.RADIO_STATIC
             entry.tag == ConsoleTag.PETICION -> SfxType.ALARM
-            entry.tag == ConsoleTag.MASCOTA -> SfxType.VICTORY
+            entry.tag == ConsoleTag.MASCOTA -> SfxType.PET_BARK
             else -> return
         }
         audio.playSfx(sfx)
     }
 
-    // --- Profile, Identity, Looted Weapons (Fusion!), 5-Slot Armors & Discoverable Pets ---
-    fun updateAlias(alias: String) = updateProfile { it.copy(alias = alias.take(18)) }
-
-    fun updateGender(gender: SurvivorGender) = updateProfile { it.copy(gender = gender) }
-
-    fun updateProfileIdentity(alias: String, gender: SurvivorGender) {
-        val clean = alias.trim().take(18)
-        updateProfile {
-            it.copy(
-                alias = clean.ifBlank { if (gender == SurvivorGender.MUJER) "Elena" else "Marco" },
-                gender = gender
-            )
-        }
-    }
-
-    fun selectRole(role: RoleId) {
-        val activeRun = _uiState.value.run
-        if (activeRun != null && !activeRun.runEnded) {
-            _uiState.update {
-                it.copy(toast = "Clase bloqueada (${activeRun.lockedRoleId.displayName}) en la campaña activa. Crea otra ranura en portada.")
-            }
+    // --- Progression, Dual-Weapon Armory, Armor & Pet (trained with Alimento de Mascota!) ---
+    fun spendStat(key: StatKey) {
+        val cur = _uiState.value.profile
+        val cost = ProfileProgression.statUpgradeCost(ProfileProgression.currentInvested(cur, key))
+        if (cur.statPoints < cost) {
+            _uiState.update { it.copy(toast = "Necesitas $cost punto(s) para subir ${key.label}.") }
             return
         }
-        audio.playSfx(SfxType.CLICK)
-        audio.speakCharacter(role, role.nightLine, force = true)
-        updateProfile { ProfileProgression.selectRole(it, role) }
-    }
-
-    fun spendStat(key: StatKey) {
         audio.playSfx(SfxType.LEVEL_UP)
         updateProfile { ProfileProgression.spendStatPoint(it, key) }
     }
@@ -423,6 +563,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun upgradeWeapon(weaponId: String) {
         val (u, msg) = ProfileProgression.upgradeWeapon(_uiState.value.profile, weaponId)
         audio.playSfx(SfxType.REPAIR)
+        saveAndSyncProfile(u)
+        _uiState.update { it.copy(toast = msg) }
+    }
+
+    fun recycleWeapon(weaponId: String) {
+        val (u, msg) = ProfileProgression.recycleWeapon(_uiState.value.profile, weaponId)
+        audio.playSfx(SfxType.LOOT)
         saveAndSyncProfile(u)
         _uiState.update { it.copy(toast = msg) }
     }
@@ -448,9 +595,16 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(toast = msg) }
     }
 
+    fun recycleArmor(armorId: String) {
+        val (u, msg) = ProfileProgression.recycleArmor(_uiState.value.profile, armorId)
+        audio.playSfx(SfxType.LOOT)
+        saveAndSyncProfile(u)
+        _uiState.update { it.copy(toast = msg) }
+    }
+
     fun adoptPet(customName: String) {
         val u = ProfileProgression.adoptPendingPet(_uiState.value.profile, customName)
-        audio.playSfx(SfxType.VICTORY)
+        audio.playSfx(SfxType.PET_BARK)
         saveAndSyncProfile(u)
         _uiState.update { it.copy(toast = "¡Adoptaste a ${u.ownedPet?.customName ?: "tu mascota"}!") }
     }
@@ -459,17 +613,21 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val night = _uiState.value.run?.nightNumber ?: 1
         val u = ProfileProgression.rejectPendingPet(_uiState.value.profile, night)
         saveAndSyncProfile(u)
-        _uiState.update { it.copy(toast = "Dejaste ir a la mascota. Quizá encuentres otra hacia la Noche ${u.nextPetOfferNight}.") }
-    }
-
-    fun renamePet(name: String) {
-        updateProfile { ProfileProgression.renamePet(it, name) }
+        _uiState.update { it.copy(toast = "Dejaste ir a la mascota.") }
     }
 
     fun upgradePet() {
-        val (u, msg) = ProfileProgression.upgradePet(_uiState.value.profile)
-        audio.playSfx(SfxType.LEVEL_UP)
-        saveAndSyncProfile(u)
+        val s = _uiState.value
+        val availableFood = s.run?.petFood ?: 0
+        val (nextProf, foodSpent, msg) = ProfileProgression.upgradePetWithFood(s.profile, availableFood)
+        if (foodSpent > 0 && s.run != null) {
+            audio.playSfx(SfxType.PET_FOOD)
+            val nextRun = s.run.copy(petFood = (s.run.petFood - foodSpent).coerceAtLeast(0))
+            saveAndSyncProfile(nextProf)
+            commitRun(nextRun)
+        } else {
+            audio.playSfx(SfxType.CLICK)
+        }
         _uiState.update { it.copy(toast = msg) }
     }
 
@@ -478,6 +636,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun saveAndSyncProfile(updated: PlayerProfileState) {
+        val slot = _uiState.value.activeProfileSlot
         var runToPersist: RunSnapshot? = null
         _uiState.update { state ->
             val updatedRun = state.run?.let { run ->
@@ -500,49 +659,27 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                         } else s
                     }
                 )
-                if (synced.sharedScrap != run.sharedScrap) {
-                    runToPersist = synced
-                }
+                if (synced.sharedScrap != run.sharedScrap) runToPersist = synced
                 synced
             }
             state.copy(profile = updated, run = updatedRun)
         }
         viewModelScope.launch {
-            repo.saveProfile(updated)
+            repo.saveProfile(updated, slot)
             runToPersist?.let { repo.saveRun(it) }
         }
     }
 
-    // --- Starting / Continuing / Deleting Campaign Slots ---
-    fun startSoloRun(
-        playerAlias: String? = null,
-        playerGender: SurvivorGender? = null,
-        roomName: String? = null,
-        chosenRole: RoleId? = null,
-        betrayalEnabled: Boolean = true
-    ) {
+    // --- Starting / Continuing / Deleting Campaign Slots (uses active profile directly!) ---
+    fun startSoloRun(roomName: String? = null) {
         leaveAllMultiplayer()
-        var effectiveProf = _uiState.value.profile
-        if (playerGender != null) {
-            effectiveProf = effectiveProf.copy(gender = playerGender)
-        }
-        val typedAlias = playerAlias?.trim()?.take(18).orEmpty()
-        if (typedAlias.isNotBlank()) {
-            effectiveProf = effectiveProf.copy(alias = typedAlias)
-        } else if (effectiveProf.alias.isBlank() || effectiveProf.alias == "Superviviente") {
-            effectiveProf = effectiveProf.copy(
-                alias = if (effectiveProf.gender == SurvivorGender.MUJER) "Elena" else "Marco"
-            )
-        }
-        if (chosenRole != null) {
-            effectiveProf = ProfileProgression.selectRole(effectiveProf, chosenRole)
-        }
+        val effectiveProf = _uiState.value.profile
         val cleanName = roomName?.trim()?.take(20).orEmpty().ifBlank { "${effectiveProf.alias}-Búnker" }
         val me = GameCatalog.buildSurvivorFromProfile(effectiveProf, isHost = true)
         val run = ConsoleTurnEngine.startNewRun(
             roomName = cleanName,
             isMultiplayer = false,
-            betrayalEnabled = betrayalEnabled,
+            betrayalEnabled = true,
             humanSurvivors = listOf(me),
             lockedRoleId = effectiveProf.roleId
         ).copy(sharedScrap = effectiveProf.personalScrap.coerceAtLeast(0))
@@ -554,11 +691,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 run = run,
                 screen = AppScreen.CONSOLE_GAME,
                 activeTab = ConsoleTab.CONSOLA,
+                openPanel = FloatingPanel.NONE,
                 dayStage = run.dayStage,
-                selectedExploreTier = 1
+                selectedExploreTier = 1,
+                exploreTierPicked = false
             )
         }
-        viewModelScope.launch { repo.saveProfile(savedProf) }
+        audio.playSfx(SfxType.EXPLOSION)
+        viewModelScope.launch { repo.saveProfile(savedProf, _uiState.value.activeProfileSlot) }
         resetConsolePlayback(run)
         commitRun(run)
     }
@@ -571,14 +711,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update { it.copy(toast = "No hay partida guardada en esa ranura.") }
                 return@launch
             }
-            val savedHost = saved.survivors.firstOrNull { it.isHost }
-            var syncedProf = ProfileProgression.selectRole(_uiState.value.profile, saved.lockedRoleId)
-            if (savedHost != null) {
-                syncedProf = syncedProf.copy(alias = savedHost.name, gender = savedHost.gender)
-            }
-            val me = GameCatalog.buildSurvivorFromProfile(syncedProf, isHost = true)
+            val prof = _uiState.value.profile
+            val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
             val fixed = saved.copy(
-                sharedScrap = syncedProf.personalScrap.coerceAtLeast(0),
+                sharedScrap = prof.personalScrap.coerceAtLeast(0),
                 survivors = saved.survivors.map {
                     if (it.isHost) me.copy(
                         hp = it.hp.coerceAtMost(me.maxHp),
@@ -597,45 +733,39 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update {
                 it.copy(
                     netMode = NetMode.SOLO,
-                    profile = syncedProf,
                     run = fixed,
                     screen = if (fixed.runEnded) AppScreen.GAME_OVER else AppScreen.CONSOLE_GAME,
                     activeTab = ConsoleTab.CONSOLA,
+                    openPanel = FloatingPanel.NONE,
                     dayStage = fixed.dayStage
                 )
             }
-            viewModelScope.launch { repo.saveProfile(syncedProf) }
             resetConsolePlayback(fixed)
             scheduleLiveAiLoopIfNeeded()
         }
     }
 
     fun deleteCampaignSlot(runId: String) {
-        viewModelScope.launch {
-            repo.deleteRun(runId)
-        }
-        if (_uiState.value.run?.sessionId == runId) {
-            _uiState.update { it.copy(run = null, toast = "Campaña eliminada.") }
-        } else {
-            _uiState.update { it.copy(toast = "Campaña eliminada.") }
+        viewModelScope.launch { repo.deleteRun(runId) }
+        _uiState.update {
+            it.copy(
+                run = if (it.run?.sessionId == runId) null else it.run,
+                toast = "Campaña eliminada."
+            )
         }
     }
 
-    // --- Wi-Fi Local Hosting & Joining ---
-    fun setLobbyOptions(roomName: String? = null, betrayal: Boolean? = null) {
-        _uiState.update {
-            it.copy(
-                lobbyRoomName = roomName?.take(20) ?: it.lobbyRoomName,
-                lobbyBetrayalEnabled = betrayal ?: it.lobbyBetrayalEnabled
-            )
-        }
+    // --- Local Wi-Fi LAN Hosting, Auto-Discovery & Reconnect ---
+    fun setLobbyOptions(roomName: String? = null) {
+        _uiState.update { it.copy(lobbyRoomName = roomName?.take(20) ?: it.lobbyRoomName) }
     }
 
     fun openHostLobby() {
         leaveAllMultiplayer()
         val prof = _uiState.value.profile
         val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
-        val draft = ConsoleTurnEngine.startNewRun(_uiState.value.lobbyRoomName, true, _uiState.value.lobbyBetrayalEnabled, listOf(me))
+        val draft = ConsoleTurnEngine.startNewRun(_uiState.value.lobbyRoomName, true, true, listOf(me))
+            .copy(sharedScrap = prof.personalScrap.coerceAtLeast(0))
         hostServer.start(draft.roomName)
         _uiState.update {
             it.copy(
@@ -660,262 +790,65 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(netMode = NetMode.CLIENT, screen = AppScreen.LOBBY, clientConnected = false, errorBanner = null) }
     }
 
-    fun openOnlineLobby(asHost: Boolean) {
-        leaveAllMultiplayer()
-        val prof = _uiState.value.profile
-        val draft = if (asHost) {
-            val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
-            ConsoleTurnEngine.startNewRun(_uiState.value.lobbyRoomName, true, _uiState.value.lobbyBetrayalEnabled, listOf(me))
-        } else null
-        _uiState.update {
-            it.copy(
-                netMode = if (asHost) NetMode.ONLINE_HOST else NetMode.ONLINE_CLIENT,
-                run = draft,
-                screen = AppScreen.LOBBY,
-                onlineRoomCode = "",
-                onlineRoom = null,
-                clientConnected = false,
-                errorBanner = null
-            )
-        }
+    fun refreshLanDiscovery() {
+        audio.playSfx(SfxType.RADIO_STATIC)
+        lanClient.stopDiscovery()
+        lanClient.startDiscovery()
+        _uiState.update { it.copy(toast = "Escaneando salas Wi-Fi locales…") }
     }
 
     fun connectToHost(ip: String, port: Int) {
+        val cleanIp = ip.trim()
         val prof = _uiState.value.profile
         val payload = buildJoinPayload(prof)
-        _uiState.update { it.copy(clientConnecting = true, errorBanner = null) }
-        lanClient.connect(ip, port, payload)
+        prefs.edit().putString(KEY_LAST_LAN_IP, cleanIp).putInt(KEY_LAST_LAN_PORT, port).apply()
+        _uiState.update { it.copy(clientConnecting = true, errorBanner = null, lastLanIp = cleanIp, lastLanPort = port) }
+        lanClient.connect(cleanIp, port, payload)
+    }
+
+    fun reconnectLastLan() {
+        val ip = _uiState.value.lastLanIp
+        val port = _uiState.value.lastLanPort
+        if (ip.isBlank()) return
+        audio.playSfx(SfxType.RADIO_STATIC)
+        _uiState.update { it.copy(netMode = NetMode.CLIENT, screen = AppScreen.LOBBY, clientConnecting = true, errorBanner = null) }
+        lanClient.connect(ip, port, buildJoinPayload(_uiState.value.profile))
     }
 
     fun launchHostMatch() {
         val run = _uiState.value.run ?: return
-        val updated = run.copy(roomName = _uiState.value.lobbyRoomName, betrayalEnabled = _uiState.value.lobbyBetrayalEnabled)
+        val updated = run.copy(roomName = _uiState.value.lobbyRoomName, betrayalEnabled = true)
         commitRun(updated)
         resetConsolePlayback(updated)
-        _uiState.update { it.copy(screen = AppScreen.CONSOLE_GAME, activeTab = ConsoleTab.CONSOLA, dayStage = DayStage.SITUACION) }
+        _uiState.update { it.copy(screen = AppScreen.CONSOLE_GAME, openPanel = FloatingPanel.NONE, dayStage = DayStage.SITUACION) }
     }
 
     fun enterMatchAsClient() {
         _uiState.value.run?.let { resetConsolePlayback(it) }
-        _uiState.update { it.copy(screen = AppScreen.CONSOLE_GAME, activeTab = ConsoleTab.CONSOLA, dayStage = DayStage.SITUACION) }
+        _uiState.update { it.copy(screen = AppScreen.CONSOLE_GAME, openPanel = FloatingPanel.NONE, dayStage = DayStage.SITUACION) }
     }
 
-    // --- Online Cloud Rooms (Firebase Firestore) ---
-    fun refreshOnlineAuthState() {
-        val u = Firebase.auth.currentUser
-        _uiState.update {
-            it.copy(
-                onlineSignedIn = u != null,
-                onlineUserName = u?.displayName ?: u?.email?.substringBefore("@") ?: ""
-            )
-        }
-    }
-
-    fun createOnlineRoom() {
-        val s = _uiState.value
-        val prof = s.profile
-        val draft = s.run ?: ConsoleTurnEngine.startNewRun(
-            s.lobbyRoomName, true, s.lobbyBetrayalEnabled,
-            listOf(GameCatalog.buildSurvivorFromProfile(prof, isHost = true))
+    private fun buildJoinPayload(prof: PlayerProfileState): LanJoinPayload {
+        val computed = ProfileProgression.computeStats(prof)
+        val wOwned = prof.ownedWeapons.firstOrNull { it.weaponId == prof.equippedWeaponId } ?: prof.ownedWeapons.first()
+        val wDef = GameCatalog.weaponById(wOwned.weaponId)
+        val pet = prof.ownedPet
+        return LanJoinPayload(
+            playerId = prof.playerId, name = prof.alias, gender = prof.gender, roleId = prof.roleId,
+            level = prof.level, maxHp = computed.maxHp, attack = computed.attack, defense = computed.defense,
+            critChance = computed.critChance, radiationResistance = computed.defense, noiseReduce = 0,
+            weaponName = wDef.name, weaponRarity = wOwned.rarity, weaponStars = wOwned.qualityStars,
+            weaponUpgrade = wOwned.upgradeLevel, isMelee = wDef.isMelee,
+            petName = pet?.customName, petSpecies = pet?.species, petBonusAtq = pet?.bonusAtq ?: 0,
+            petBonusDef = pet?.bonusDef ?: 0, petBonusAntiStress = pet?.bonusAntiStress ?: 0, petBonusLoot = pet?.bonusLoot ?: 0
         )
-        _uiState.update { it.copy(onlineBusy = true, errorBanner = null) }
-        viewModelScope.launch {
-            val res = onlineRepo.createRoom(
-                roomName = s.lobbyRoomName,
-                hostName = prof.alias,
-                betrayalEnabled = s.lobbyBetrayalEnabled,
-                snapshotJson = LanProtocol.encodeRun(draft)
-            )
-            res.onSuccess { doc ->
-                onlineRevision = doc.revision
-                onlineHostUid = doc.hostUid
-                processedActionIds.clear()
-                _uiState.update {
-                    it.copy(
-                        onlineBusy = false,
-                        onlineRoomCode = doc.roomCode,
-                        onlineRoom = doc,
-                        run = draft,
-                        connectedCount = doc.memberUids.size,
-                        toast = "Sala online creada: ${doc.roomCode}"
-                    )
-                }
-                startObservingOnlineRoom(doc.roomCode, asHost = true)
-            }.onFailure { err ->
-                _uiState.update { it.copy(onlineBusy = false, errorBanner = err.localizedMessage ?: "No se pudo crear la sala online.") }
-            }
-        }
-    }
-
-    fun joinOnlineRoom(rawCode: String) {
-        val code = rawCode.trim().uppercase()
-        if (code.length < 4) {
-            _uiState.update { it.copy(errorBanner = "Ingresa un código válido de 6 caracteres.") }
-            return
-        }
-        val prof = _uiState.value.profile
-        _uiState.update { it.copy(onlineBusy = true, clientConnecting = true, errorBanner = null) }
-        viewModelScope.launch {
-            val res = onlineRepo.joinRoom(code, prof.alias)
-            res.onSuccess { doc ->
-                onlineHostUid = doc.hostUid
-                val decoded = LanProtocol.decodeRun(doc.snapshotJson)
-                _uiState.update {
-                    it.copy(
-                        onlineBusy = false,
-                        clientConnecting = false,
-                        clientConnected = true,
-                        onlineRoomCode = doc.roomCode,
-                        onlineRoom = doc,
-                        run = decoded ?: it.run,
-                        connectedCount = doc.memberUids.size,
-                        toast = "Conectado a sala ${doc.roomCode}"
-                    )
-                }
-                onlineRepo.sendAction(
-                    roomCode = doc.roomCode,
-                    hostUid = doc.hostUid,
-                    senderName = prof.alias,
-                    actionType = LanProtocol.PKT_JOIN,
-                    payloadJson = LanProtocol.encodeJoin(buildJoinPayload(prof))
-                )
-                startObservingOnlineRoom(doc.roomCode, asHost = false)
-            }.onFailure { err ->
-                _uiState.update {
-                    it.copy(
-                        onlineBusy = false,
-                        clientConnecting = false,
-                        errorBanner = err.localizedMessage ?: "No se pudo entrar a la sala $code."
-                    )
-                }
-            }
-        }
-    }
-
-    fun launchOnlineHostMatch() {
-        val s = _uiState.value
-        val run = s.run ?: return
-        val code = s.onlineRoomCode
-        if (code.isBlank()) return
-        val updated = run.copy(roomName = s.lobbyRoomName, betrayalEnabled = s.lobbyBetrayalEnabled)
-        resetConsolePlayback(updated)
-        _uiState.update {
-            it.copy(run = updated, screen = AppScreen.CONSOLE_GAME, activeTab = ConsoleTab.CONSOLA, dayStage = DayStage.SITUACION)
-        }
-        viewModelScope.launch { repo.saveRun(updated) }
-        pushOnlineSnapshot(updated, status = "IN_PROGRESS")
-    }
-
-    private fun startObservingOnlineRoom(roomCode: String, asHost: Boolean) {
-        onlineRoomJob?.cancel()
-        onlineActionsJob?.cancel()
-        onlineRoomJob = viewModelScope.launch {
-            onlineRepo.observeRoom(roomCode)
-                .catch { error ->
-                    if (error is CancellationException && error.cause == null) throw error
-                    _uiState.update { it.copy(errorBanner = error.localizedMessage ?: "Error sincronizando sala online.") }
-                }
-                .collect { doc ->
-                    if (doc == null) return@collect
-                    onlineHostUid = doc.hostUid
-                    val count = doc.memberUids.size
-                    if (asHost) {
-                        _uiState.update { it.copy(onlineRoom = doc, connectedCount = count) }
-                    } else {
-                        val snap = LanProtocol.decodeRun(doc.snapshotJson)
-                        val prevScreen = _uiState.value.screen
-                        val nextScreen = when {
-                            snap?.runEnded == true || doc.status == "FINISHED" -> AppScreen.GAME_OVER
-                            prevScreen == AppScreen.LOBBY && doc.status == "IN_PROGRESS" -> AppScreen.CONSOLE_GAME
-                            else -> prevScreen
-                        }
-                        _uiState.update {
-                            it.copy(
-                                onlineRoom = doc,
-                                connectedCount = count,
-                                run = snap ?: it.run,
-                                dayStage = snap?.dayStage ?: it.dayStage,
-                                screen = nextScreen,
-                                clientConnected = true
-                            )
-                        }
-                        if (snap != null) {
-                            if (prevScreen == AppScreen.LOBBY && nextScreen == AppScreen.CONSOLE_GAME) {
-                                resetConsolePlayback(snap)
-                            } else {
-                                enqueueNewEntries(snap)
-                            }
-                        }
-                    }
-                }
-        }
-        if (asHost) {
-            onlineActionsJob = viewModelScope.launch {
-                onlineRepo.observeHostPendingActions(roomCode)
-                    .catch { error ->
-                        if (error is CancellationException && error.cause == null) throw error
-                        Log.w("GameViewModel", "Action listener stopped: ${error.message}")
-                    }
-                    .collect { actions ->
-                        actions.sortedBy { it.createdAt?.toDate()?.time ?: 0L }.forEach { act ->
-                            handleOnlineHostAction(roomCode, act)
-                        }
-                    }
-            }
-        }
-    }
-
-    private fun handleOnlineHostAction(roomCode: String, act: RoomActionDoc) {
-        if (act.docId.isBlank() || !processedActionIds.add(act.docId)) return
-        val senderId = if (act.actionType == LanProtocol.PKT_JOIN) {
-            LanProtocol.decodeJoin(act.payloadJson)?.playerId ?: act.senderUid
-        } else act.senderUid
-        handleHostPacket(senderId, LanPacket(type = act.actionType, senderId = senderId, payloadJson = act.payloadJson))
-        viewModelScope.launch { onlineRepo.markActionProcessed(roomCode, act.docId) }
-    }
-
-    private fun pushOnlineSnapshot(run: RunSnapshot, status: String? = null) {
-        val code = _uiState.value.onlineRoomCode
-        if (_uiState.value.netMode != NetMode.ONLINE_HOST || code.isBlank()) return
-        onlineRevision += 1L
-        val targetStatus = status ?: if (run.runEnded) "FINISHED" else "IN_PROGRESS"
-        val rev = onlineRevision
-        viewModelScope.launch {
-            onlineRepo.pushRoomSnapshot(code, targetStatus, LanProtocol.encodeRun(run), rev)
-        }
     }
 
     private fun sendClientAction(type: String, payloadJson: String = "") {
         val s = _uiState.value
         if (s.netMode == NetMode.CLIENT) {
-            lanClient.send(LanPacket(type, myId(), payloadJson))
-        } else if (s.netMode == NetMode.ONLINE_CLIENT && s.onlineRoomCode.isNotBlank() && onlineHostUid.isNotBlank()) {
-            viewModelScope.launch {
-                val res = onlineRepo.sendAction(
-                    roomCode = s.onlineRoomCode,
-                    hostUid = onlineHostUid,
-                    senderName = s.profile.alias,
-                    actionType = type,
-                    payloadJson = payloadJson
-                )
-                res.onFailure { err ->
-                    _uiState.update { it.copy(errorBanner = err.localizedMessage ?: "No se pudo enviar tu jugada online.") }
-                }
-            }
+            lanClient.send(LanPacket(type = type, senderId = myId(), payloadJson = payloadJson))
         }
-    }
-
-    private fun buildJoinPayload(prof: PlayerProfileState): LanJoinPayload {
-        val f = GameCatalog.buildSurvivorFromProfile(prof, isHost = false)
-        return LanJoinPayload(
-            playerId = prof.playerId, name = f.name, gender = f.gender, roleId = f.roleId, level = f.level,
-            maxHp = f.maxHp, attack = f.attack, defense = f.defense, critChance = f.critChance,
-            radiationResistance = f.radiationResistance, noiseReduce = f.noiseReduce, weaponName = f.weaponName,
-            weaponRarity = f.weaponRarity, weaponStars = f.weaponStars, weaponUpgrade = f.weaponUpgrade,
-            isMelee = f.isMelee, petName = f.petName, petSpecies = f.petSpecies,
-            petBonusAtq = f.petBonusAtq, petBonusDef = f.petBonusDef,
-            petBonusAntiStress = f.petBonusAntiStress, petBonusLoot = f.petBonusLoot
-        )
     }
 
     fun leaveLan() = leaveAllMultiplayer()
@@ -923,22 +856,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun leaveAllMultiplayer() {
         aiRequestJob?.cancel()
         aiRequestJob = null
-        onlineRoomJob?.cancel()
-        onlineActionsJob?.cancel()
-        onlineRoomJob = null
-        onlineActionsJob = null
         hostServer.stop()
         lanClient.stopDiscovery()
         lanClient.disconnect()
-        _uiState.update {
-            it.copy(
-                clientConnected = false,
-                clientConnecting = false,
-                connectedCount = 1,
-                onlineRoomCode = "",
-                onlineRoom = null
-            )
-        }
+        _uiState.update { it.copy(clientConnected = false, clientConnecting = false, connectedCount = 1) }
     }
 
     private fun handleHostPacket(playerId: String, pkt: LanPacket) {
@@ -946,22 +867,34 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         when (pkt.type) {
             LanProtocol.PKT_JOIN -> {
                 val j = LanProtocol.decodeJoin(pkt.payloadJson) ?: return
+                val existing = run.survivors.firstOrNull { it.id == j.playerId }
+                if (existing != null) {
+                    // Rejoin after minimize/reopen: resend current state immediately without resetting!
+                    hostServer.broadcastRun(run)
+                    return
+                }
                 val survivor = SurvivorState(
                     id = j.playerId, name = j.name, gender = j.gender, roleId = j.roleId, isHuman = true, isHost = false,
                     level = j.level, maxHp = j.maxHp, hp = j.maxHp, attack = j.attack, defense = j.defense,
-                    critChance = j.critChance, radiationResistance = j.radiationResistance, noiseReduce = j.noiseReduce,
+                    critChance = j.critChance, radiationResistance = j.defense, noiseReduce = 0,
                     weaponName = j.weaponName, weaponRarity = j.weaponRarity, weaponStars = j.weaponStars,
                     weaponUpgrade = j.weaponUpgrade, isMelee = j.isMelee, petName = j.petName,
                     petSpecies = j.petSpecies, petBonusAtq = j.petBonusAtq, petBonusDef = j.petBonusDef,
                     petBonusAntiStress = j.petBonusAntiStress, petBonusLoot = j.petBonusLoot
                 )
                 val humans = run.survivors.filter { it.isHuman && it.id != j.playerId } + survivor
+                val avgLvl = humans.map { it.level }.average().toInt().coerceAtLeast(1)
                 val aiFill = GameCatalog.buildAiSurvivors(
                     excludeIds = humans.map { it.id }.toSet(),
                     neededCount = (GameCatalog.TOTAL_SURVIVORS - humans.size).coerceAtLeast(0),
-                    excludedRoles = humans.map { it.roleId }.toSet()
+                    excludedRoles = humans.map { it.roleId }.toSet(),
+                    targetLevel = avgLvl
                 )
-                val updated = ConsoleTurnEngine.log(run.copy(survivors = (humans + aiFill).take(GameCatalog.TOTAL_SURVIVORS)), ConsoleTag.SISTEMA, j.name, "se conectó al búnker (${j.roleId.displayName}).")
+                val updated = ConsoleTurnEngine.log(
+                    run.copy(survivors = (humans + aiFill).take(GameCatalog.TOTAL_SURVIVORS)),
+                    ConsoleTag.SISTEMA, j.name,
+                    "se conectó por Wi-Fi (${j.roleId.displayName})."
+                )
                 commitRun(updated)
             }
             LanProtocol.PKT_DISMISS_PROLOGUE -> commitRun(ConsoleTurnEngine.dismissPrologue(run))
@@ -976,8 +909,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 val parts = pkt.payloadJson.split("|")
                 val zoneId = parts.firstOrNull().orEmpty()
                 val tier = parts.getOrNull(1)?.toIntOrNull() ?: 1
-                val res = ConsoleTurnEngine.resolveExpedition(run, GameCatalog.zoneById(zoneId), listOf(playerId), soloMode = true, difficultyTier = tier)
-                commitRun(res.run)
+                commitRun(ConsoleTurnEngine.startExpeditionCombat(run, GameCatalog.zoneById(zoneId), listOf(playerId), soloMode = true, difficultyTier = tier))
             }
             LanProtocol.PKT_EXPLORE_GROUP -> {
                 val parts = pkt.payloadJson.split("|")
@@ -1001,7 +933,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             LanProtocol.PKT_DAY_EVENT_CHOICE -> commitRun(ConsoleTurnEngine.applyDayEventChoiceWithResult(run, pkt.payloadJson).run)
             LanProtocol.PKT_END_TURN -> commitRun(ConsoleTurnEngine.advanceDayTurn(run))
             LanProtocol.PKT_NIGHT_ACTION -> runCatching { NightAction.valueOf(pkt.payloadJson) }.getOrNull()?.let {
-                val res = ConsoleTurnEngine.takeNightAction(run, playerId, it)
+                val res = if (run.expeditionCombat.active) {
+                    ConsoleTurnEngine.takeExpeditionAction(run, playerId, it)
+                } else {
+                    ConsoleTurnEngine.takeNightAction(run, playerId, it)
+                }
                 applyLootToHostIfApplicable(res.lootOutcome, res.run.nightNumber)
                 commitRun(res.run)
             }
@@ -1024,7 +960,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- Turn Actions (ANY player on their turn, strict Stage 1 -> Stage 2 -> Stage 3) ---
+    // --- Turn Actions ---
     private fun myId(): String = _uiState.value.profile.playerId
 
     fun dismissPrologue() {
@@ -1041,11 +977,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     private fun checkStage2ActionAllowed(run: RunSnapshot): Boolean {
         if (run.phase != GamePhase.DIA) return true
         if (run.dayEvent?.resolved != true) {
-            _uiState.update { it.copy(toast = "Primero resuelve la Situación del Día (Paso 1).") }
+            _uiState.update { it.copy(toast = "Primero saca y resuelve la carta del día.") }
             return false
         }
         if (run.mainActionTaken) {
-            _uiState.update { it.copy(toast = "Ya completaste tu única acción principal de este turno.") }
+            _uiState.update { it.copy(toast = "Ya completaste tu acción principal de este turno.") }
             return false
         }
         return true
@@ -1057,6 +993,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!checkStage2ActionAllowed(run)) return
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_UPGRADE_ROOM, roomId)
+            closeFloatingPanel()
             return
         }
         val upgraded = ConsoleTurnEngine.upgradeRoom(run, myId(), roomId)
@@ -1064,6 +1001,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (upgraded.mainActionTaken && !run.mainActionTaken) {
             applyLootToHostIfApplicable(LootOutcome(xpGain = 12), upgraded.nightNumber)
         }
+        closeFloatingPanel()
         commitRun(upgraded)
     }
 
@@ -1073,6 +1011,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!checkStage2ActionAllowed(run)) return
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_REPAIR)
+            closeFloatingPanel()
             return
         }
         val repaired = ConsoleTurnEngine.repairBarricade(run, myId())
@@ -1080,6 +1019,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (repaired.mainActionTaken && !run.mainActionTaken) {
             applyLootToHostIfApplicable(LootOutcome(xpGain = 8), repaired.nightNumber)
         }
+        closeFloatingPanel()
         commitRun(repaired)
     }
 
@@ -1089,11 +1029,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!checkStage2ActionAllowed(run)) return
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_REST)
+            closeFloatingPanel()
             return
         }
         audio.playSfx(SfxType.HEAL)
         val res = ConsoleTurnEngine.restInShelter(run, myId())
         applyLootToHostIfApplicable(res.lootOutcome, res.run.nightNumber)
+        closeFloatingPanel()
         commitRun(res.run)
     }
 
@@ -1103,11 +1045,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (!checkStage2ActionAllowed(run)) return
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_GUARD)
+            closeFloatingPanel()
             return
         }
         audio.playSfx(SfxType.CLICK)
         val res = ConsoleTurnEngine.guardPerimeter(run, myId())
         applyLootToHostIfApplicable(res.lootOutcome, res.run.nightNumber)
+        closeFloatingPanel()
         commitRun(res.run)
     }
 
@@ -1118,7 +1062,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             sendClientAction(LanProtocol.PKT_USE_ITEM, item.name)
             return
         }
-        audio.playSfx(SfxType.HEAL)
+        audio.playSfx(
+            when (item) {
+                ResourceItemType.ANTIBIOTICO -> SfxType.ANTIBIOTIC
+                ResourceItemType.PASTILLAS_YODO -> SfxType.IODINE
+                ResourceItemType.ALIMENTO_MASCOTA -> SfxType.PET_FOOD
+                else -> SfxType.HEAL
+            }
+        )
         commitRun(ConsoleTurnEngine.useConsumable(run, myId(), item))
     }
 
@@ -1154,22 +1105,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val safeTier = tier.coerceIn(1, 5)
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_EXPLORE_SOLO, "$zoneId|$safeTier")
+            closeFloatingPanel()
             return
         }
-        val prof = s.profile
-        val res = ConsoleTurnEngine.resolveExpedition(
+        val started = ConsoleTurnEngine.startExpeditionCombat(
             run = run,
             zone = GameCatalog.zoneById(zoneId),
             participantIds = listOf(myId()),
             soloMode = true,
-            difficultyTier = safeTier,
-            profileLuck = prof.statSue,
-            allowPetOfferNight = prof.nextPetOfferNight,
-            hasPetAlready = prof.ownedPet != null || prof.pendingPetOffer != null
+            difficultyTier = safeTier
         )
-        audio.playSfx(SfxType.SHOTGUN)
-        applyLootToHostIfApplicable(res.lootOutcome, res.run.nightNumber)
-        commitRun(res.run)
+        audio.playSfx(SfxType.ALARM)
+        closeFloatingPanel()
+        commitRun(started)
     }
 
     fun inviteGroupExpedition(zoneId: String, tier: Int = _uiState.value.selectedExploreTier) {
@@ -1179,9 +1127,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val safeTier = tier.coerceIn(1, 5)
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_EXPLORE_GROUP, "$zoneId|$safeTier")
+            closeFloatingPanel()
             return
         }
         audio.playSfx(SfxType.ALARM)
+        closeFloatingPanel()
         commitRun(
             ConsoleTurnEngine.createRequest(
                 run = run,
@@ -1192,7 +1142,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 exclusive = false
             )
         )
-        emitConsoleSyncedToast("Invitación Nv.$safeTier enviada al grupo.")
+        emitConsoleSyncedToast("Invitación Nv.$safeTier enviada a todos los compañeros.")
     }
 
     fun requestTurnAiEvent() {
@@ -1200,22 +1150,13 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val run = s.run ?: return
         val actor = run.currentTurnSurvivor() ?: return
         if (s.isAnyClient) {
-            _uiState.update { it.copy(toast = "Esperando la situación del anfitrión.") }
+            _uiState.update { it.copy(toast = "Esperando la carta del anfitrión.") }
             return
         }
-        audio.playSfx(SfxType.RADIO_STATIC)
+        audio.playSfx(SfxType.CARD_FLIP)
         val generated = LocalEventDeck.generateEvent(run, actor)
         val updatedKeys = (run.recentEventKeys + generated.coreKey).takeLast(32)
         commitRun(run.copy(dayEvent = generated.event, recentEventKeys = updatedKeys, dayStage = DayStage.SITUACION))
-        _uiState.update {
-            it.copy(
-                isAiLoading = false,
-                aiStatus = "",
-                errorBanner = null,
-                dayStage = DayStage.SITUACION
-            )
-        }
-        audio.speakCharacter(actor.roleId, generated.event.title, force = true)
     }
 
     fun resolveDayEventChoice(choiceId: String) {
@@ -1248,32 +1189,54 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         if (next.phase == GamePhase.NOCHE) {
             audio.playSfx(SfxType.ALARM)
         }
-        _uiState.update { it.copy(activeTab = ConsoleTab.CONSOLA) }
+    }
+
+    fun takeCombatAction(action: NightAction) {
+        val s = _uiState.value
+        val run = s.run ?: return
+        if (run.expeditionCombat.active) {
+            takeExpeditionAction(action)
+        } else {
+            takeNightAction(action)
+        }
+    }
+
+    fun takeExpeditionAction(action: NightAction) {
+        val s = _uiState.value
+        val run = s.run ?: return
+        if (!run.expeditionCombat.active) return
+        if (s.isAnyClient) {
+            sendClientAction(LanProtocol.PKT_NIGHT_ACTION, action.name)
+            return
+        }
+        val me = run.survivors.firstOrNull { it.id == myId() }
+        playActionSfx(action, me)
+        val prof = s.profile
+        val res = ConsoleTurnEngine.takeExpeditionAction(
+            run = run,
+            actorId = myId(),
+            action = action,
+            profileLuck = prof.statSue,
+            allowPetOfferNight = prof.nextPetOfferNight,
+            hasPetAlready = prof.ownedPet != null || prof.pendingPetOffer != null
+        )
+        applyLootToHostIfApplicable(res.lootOutcome, res.run.nightNumber)
+        commitRun(res.run)
     }
 
     fun takeNightAction(action: NightAction) {
         val s = _uiState.value
         val run = s.run ?: return
         val me = run.survivors.firstOrNull { it.id == myId() }
-        if (action == NightAction.HABILIDAD && me != null) {
-            if (me.skillCooldownLeft > 0) {
-                _uiState.update { it.copy(toast = "Habilidad en recarga: faltan ${me.skillCooldownLeft} ronda(s).") }
-                return
-            }
+        if (action == NightAction.HABILIDAD && me != null && me.skillCooldownLeft > 0) {
+            _uiState.update { it.copy(toast = "Habilidad en recarga: faltan ${me.skillCooldownLeft} ronda(s).") }
+            return
         }
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_NIGHT_ACTION, action.name)
             return
         }
-        audio.playSfx(
-            when (action) {
-                NightAction.DISPARAR -> SfxType.SHOTGUN
-                NightAction.HABILIDAD -> SfxType.SKILL
-                NightAction.CURAR, NightAction.ANTIBIOTICO -> SfxType.HEAL
-                NightAction.REPARAR -> SfxType.REPAIR
-                else -> SfxType.ZOMBIE_GROAN
-            }
-        )
+        playActionSfx(action, me)
         val res = ConsoleTurnEngine.takeNightAction(run, myId(), action)
         applyLootToHostIfApplicable(res.lootOutcome, res.run.nightNumber)
         commitRun(res.run)
@@ -1282,6 +1245,19 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             if (!_uiState.value.isConsoleWriting && pendingQueue.isEmpty()) {
                 _uiState.update { it.copy(screen = AppScreen.GAME_OVER) }
             }
+        }
+    }
+
+    private fun playActionSfx(action: NightAction, actor: SurvivorState?) {
+        when (action) {
+            NightAction.DISPARAR -> audio.playWeaponSfx(actor?.weaponName.orEmpty(), isMelee = false)
+            NightAction.CUERPO -> audio.playWeaponSfx(actor?.secondaryWeaponName.orEmpty(), isMelee = true)
+            NightAction.HABILIDAD -> audio.playSfx(SfxType.SKILL)
+            NightAction.CURAR -> audio.playSfx(SfxType.HEAL)
+            NightAction.ANTIBIOTICO -> audio.playSfx(SfxType.ANTIBIOTIC)
+            NightAction.PASTILLAS_YODO -> audio.playSfx(SfxType.IODINE)
+            NightAction.REPARAR -> audio.playSfx(SfxType.REPAIR)
+            NightAction.CUBRIR -> audio.playSfx(SfxType.CLICK)
         }
     }
 
@@ -1315,7 +1291,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (loot.foundPetOffer != null && prof.ownedPet == null && prof.pendingPetOffer == null) {
             prof = prof.copy(pendingPetOffer = loot.foundPetOffer); changed = true
-            messages.add("¡Encontraste una mascota (${loot.foundPetOffer.rarity.label})! Revisa Equipo.")
+            messages.add("¡Encontraste una mascota (${loot.foundPetOffer.rarity.label})! Revisa Ficha.")
         }
         if (loot.xpGain > 0 || loot.personalScrapGain > 0 || loot.rescuedCount > 0) {
             val (lvl, didLvl) = ProfileProgression.awardXp(prof, loot.xpGain)
@@ -1330,25 +1306,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (changed) {
             saveAndSyncProfile(prof)
-            if (messages.isNotEmpty()) {
-                emitConsoleSyncedToast(messages.first())
-            }
+            if (messages.isNotEmpty()) emitConsoleSyncedToast(messages.first())
         }
     }
 
-    /**
-     * Unified live turn loop for AI survivors:
-     * - Waits strictly until the console finishes writing every queued line!
-     * - Resolves AI-targeted PendingRequests step-by-step.
-     * - Pauses immediately whenever ANY unresolved PendingRequest awaits a living human!
-     * - Executes the current AI survivor's Day turn live (Stage 0 -> 1 -> 2 -> next) so the player watches everything happen turn-by-turn.
-     */
     private fun scheduleLiveAiLoopIfNeeded() {
         val state = _uiState.value
-        if (state.isAnyClient) return
-        if (state.isConsoleWriting || pendingQueue.isNotEmpty()) return
+        if (state.isAnyClient || state.isConsoleWriting || pendingQueue.isNotEmpty()) return
         val run = state.run ?: return
-        if (run.runEnded) return
+        if (run.runEnded || run.expeditionCombat.active) return
 
         val waitingForHuman = run.pendingRequests.any { r ->
             !r.resolved && r.currentTargetId != null &&
@@ -1367,18 +1333,14 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
 
         aiRequestJob = viewModelScope.launch {
             while (true) {
-                while (_uiState.value.isConsoleWriting || pendingQueue.isNotEmpty()) {
-                    delay(120L)
-                }
+                while (_uiState.value.isConsoleWriting || pendingQueue.isNotEmpty()) delay(120L)
                 delay(AI_STEP_DELAY_MS)
-                while (_uiState.value.isConsoleWriting || pendingQueue.isNotEmpty()) {
-                    delay(120L)
-                }
+                while (_uiState.value.isConsoleWriting || pendingQueue.isNotEmpty()) delay(120L)
 
                 val curState = _uiState.value
                 if (curState.isAnyClient) break
                 val curRun = curState.run ?: break
-                if (curRun.runEnded) break
+                if (curRun.runEnded || curRun.expeditionCombat.active) break
 
                 val pauseForHuman = curRun.pendingRequests.any { r ->
                     !r.resolved && r.currentTargetId != null &&
@@ -1425,28 +1387,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { state ->
             val nextProf = if (!state.isAnyClient && run.sharedScrap != state.profile.personalScrap) {
                 state.profile.copy(personalScrap = run.sharedScrap.coerceAtLeast(0)).also { profToSave = it }
-            } else {
-                state.profile
-            }
+            } else state.profile
             state.copy(profile = nextProf, run = run, dayStage = run.dayStage)
         }
         enqueueNewEntries(run)
         if (_uiState.value.netMode == NetMode.HOST) hostServer.broadcastRun(run)
-        if (_uiState.value.netMode == NetMode.ONLINE_HOST) pushOnlineSnapshot(run)
         viewModelScope.launch {
             repo.saveRun(run)
-            profToSave?.let { repo.saveProfile(it) }
+            profToSave?.let { repo.saveProfile(it, _uiState.value.activeProfileSlot) }
         }
         scheduleLiveAiLoopIfNeeded()
     }
 
     override fun onCleared() {
         super.onCleared()
-        Firebase.auth.removeAuthStateListener(authListener)
         typewriterJob?.cancel()
         aiRequestJob?.cancel()
-        onlineRoomJob?.cancel()
-        onlineActionsJob?.cancel()
         hostServer.stop()
         lanClient.stopDiscovery()
         lanClient.disconnect()

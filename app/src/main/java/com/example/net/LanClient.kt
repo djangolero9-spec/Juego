@@ -13,14 +13,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.InetSocketAddress
 import java.net.Socket
 
@@ -36,9 +40,13 @@ class LanClient(
     private var socket: Socket? = null
     private var writer: BufferedWriter? = null
     private var readerJob: Job? = null
+    private var udpListenJob: Job? = null
+    private var keepaliveJob: Job? = null
     private var nsdManager: NsdManager? = null
     private var discListener: NsdManager.DiscoveryListener? = null
     private var multicastLock: WifiManager.MulticastLock? = null
+    private var lastEndpoint: Pair<String, Int>? = null
+    private var lastJoin: LanJoinPayload? = null
 
     private val _rooms = MutableStateFlow<List<DiscoveredRoom>>(emptyList())
     val discoveredRooms: StateFlow<List<DiscoveredRoom>> = _rooms.asStateFlow()
@@ -55,6 +63,40 @@ class LanClient(
                 setReferenceCounted(false)
                 acquire()
             }
+        }
+        // Primary discovery: UDP broadcast beacons (works across hotspots & all Android devices!)
+        udpListenJob = scope.launch {
+            var udp: DatagramSocket? = null
+            runCatching {
+                udp = DatagramSocket(null).apply {
+                    reuseAddress = true
+                    broadcast = true
+                    bind(InetSocketAddress(LanProtocol.DISCOVERY_UDP_PORT))
+                    soTimeout = 2000
+                }
+                val buf = ByteArray(512)
+                while (isActive) {
+                    val pkt = DatagramPacket(buf, buf.size)
+                    val got = runCatching { udp?.receive(pkt); true }.getOrDefault(false)
+                    if (got && pkt.length > 0) {
+                        val msg = String(pkt.data, 0, pkt.length, Charsets.UTF_8)
+                        val decoded = LanProtocol.decodeBeacon(msg)
+                        if (decoded != null) {
+                            val (name, ip, port) = decoded
+                            val finalIp = ip.takeIf { it != "127.0.0.1" && it.isNotBlank() }
+                                ?: pkt.address?.hostAddress.orEmpty()
+                            if (finalIp.isNotBlank()) {
+                                val room = DiscoveredRoom(name, finalIp, port)
+                                addRoom(room)
+                            }
+                        }
+                    }
+                }
+            }
+            runCatching { udp?.close() }
+        }
+        // Secondary discovery: mDNS NsdManager fallback
+        runCatching {
             val mgr = context.getSystemService(Context.NSD_SERVICE) as NsdManager
             nsdManager = mgr
             val listener = object : NsdManager.DiscoveryListener {
@@ -67,10 +109,7 @@ class LanClient(
                         override fun onServiceResolved(info: NsdServiceInfo) {
                             val ip = info.host?.hostAddress ?: return
                             val name = info.serviceName.removePrefix("FrecuenciaCero-")
-                            val room = DiscoveredRoom(name, ip, info.port)
-                            if (_rooms.value.none { it.hostIp == ip && it.port == info.port }) {
-                                _rooms.value = _rooms.value + room
-                            }
+                            addRoom(DiscoveredRoom(name, ip, info.port))
                         }
                     })
                 }
@@ -87,7 +126,16 @@ class LanClient(
         }
     }
 
+    private fun addRoom(room: DiscoveredRoom) {
+        val current = _rooms.value
+        if (current.none { it.hostIp == room.hostIp && it.port == room.port }) {
+            _rooms.value = current + room
+        }
+    }
+
     fun stopDiscovery() {
+        udpListenJob?.cancel()
+        udpListenJob = null
         discListener?.let { runCatching { nsdManager?.stopServiceDiscovery(it) } }
         discListener = null
         runCatching { multicastLock?.release() }
@@ -95,12 +143,15 @@ class LanClient(
     }
 
     fun connect(hostIp: String, port: Int, join: LanJoinPayload) {
-        disconnect()
+        lastEndpoint = hostIp.trim() to port
+        lastJoin = join
+        disconnect(clearReconnect = false)
         readerJob = scope.launch {
             try {
                 val sock = Socket()
-                sock.connect(InetSocketAddress(hostIp.trim(), port), 6000)
                 sock.tcpNoDelay = true
+                sock.keepAlive = true
+                sock.connect(InetSocketAddress(hostIp.trim(), port), 6000)
                 socket = sock
                 val w = BufferedWriter(OutputStreamWriter(sock.getOutputStream()))
                 val r = BufferedReader(InputStreamReader(sock.getInputStream()))
@@ -109,23 +160,47 @@ class LanClient(
                 onConnectionChanged(true, null)
 
                 send(LanPacket(LanProtocol.PKT_JOIN, join.playerId, LanProtocol.encodeJoin(join)))
+                startKeepalive()
 
                 while (isConnected && !sock.isClosed) {
                     val line = r.readLine() ?: break
                     val pkt = LanProtocol.decodePacket(line) ?: continue
                     when (pkt.type) {
+                        LanProtocol.PKT_PING -> send(LanPacket(type = LanProtocol.PKT_PONG, senderId = join.playerId))
+                        LanProtocol.PKT_PONG -> {}
                         LanProtocol.PKT_RUN_SNAPSHOT -> LanProtocol.decodeRun(pkt.payloadJson)?.let(onRunReceived)
                         LanProtocol.PKT_STATUS_TEXT -> onStatusText(pkt.payloadJson)
                     }
                 }
                 if (isConnected) {
                     isConnected = false
-                    onConnectionChanged(false, "Conexión Wi-Fi cerrada por el anfitrión.")
+                    onConnectionChanged(false, "Conexión Wi-Fi interrumpida. Puedes reconectar.")
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Connect failed", e)
                 isConnected = false
                 onConnectionChanged(false, "No se pudo conectar a $hostIp:$port.")
+            } finally {
+                keepaliveJob?.cancel()
+            }
+        }
+    }
+
+    fun reconnectLast(): Boolean {
+        val ep = lastEndpoint ?: return false
+        val j = lastJoin ?: return false
+        connect(ep.first, ep.second, j)
+        return true
+    }
+
+    private fun startKeepalive() {
+        keepaliveJob?.cancel()
+        keepaliveJob = scope.launch {
+            while (isActive && isConnected) {
+                delay(5000L)
+                if (isConnected) {
+                    send(LanPacket(type = LanProtocol.PKT_PING, senderId = lastJoin?.playerId.orEmpty()))
+                }
             }
         }
     }
@@ -140,15 +215,23 @@ class LanClient(
                     w.newLine()
                     w.flush()
                 }
+            }.onFailure {
+                isConnected = false
+                onConnectionChanged(false, "Se perdió la conexión con el anfitrión.")
             }
         }
     }
 
-    fun disconnect() {
+    fun disconnect(clearReconnect: Boolean = true) {
         isConnected = false
+        keepaliveJob?.cancel()
         readerJob?.cancel()
         runCatching { socket?.close() }
         socket = null
         writer = null
+        if (clearReconnect) {
+            lastEndpoint = null
+            lastJoin = null
+        }
     }
 }

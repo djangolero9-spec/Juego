@@ -11,9 +11,13 @@ import java.net.NetworkInterface
 object LanProtocol {
     const val SERVICE_TYPE = "_freccero._tcp."
     const val DEFAULT_PORT = 47890
+    const val DISCOVERY_UDP_PORT = 47891
+    const val BEACON_PREFIX = "FC86_BEACON|"
     const val MAX_PLAYERS = 4
 
     const val PKT_JOIN = "JOIN"
+    const val PKT_PING = "PING"
+    const val PKT_PONG = "PONG"
     const val PKT_RUN_SNAPSHOT = "RUN_SNAPSHOT"
     const val PKT_STATUS_TEXT = "STATUS"
     const val PKT_UPGRADE_ROOM = "UPGRADE_ROOM"
@@ -45,6 +49,17 @@ object LanProtocol {
     fun encodeJoin(j: LanJoinPayload): String = joinAdapter.toJson(j)
     fun decodeJoin(json: String): LanJoinPayload? = runCatching { joinAdapter.fromJson(json) }.getOrNull()
 
+    fun encodeBeacon(roomName: String, ip: String, port: Int): String =
+        "${BEACON_PREFIX}${roomName.replace("|", " ").take(24)}|$ip|$port"
+
+    fun decodeBeacon(raw: String): Triple<String, String, Int>? {
+        if (!raw.startsWith(BEACON_PREFIX)) return null
+        val parts = raw.removePrefix(BEACON_PREFIX).split("|")
+        if (parts.size < 3) return null
+        val port = parts[2].toIntOrNull() ?: return null
+        return Triple(parts[0], parts[1], port)
+    }
+
     fun getLocalIpv4Address(): String = runCatching {
         val interfaces = NetworkInterface.getNetworkInterfaces()
         while (interfaces.hasMoreElements()) {
@@ -61,4 +76,21 @@ object LanProtocol {
         }
         "127.0.0.1"
     }.getOrDefault("127.0.0.1")
+
+    fun getBroadcastAddresses(): List<Inet4Address> = runCatching {
+        val list = mutableListOf<Inet4Address>()
+        val interfaces = NetworkInterface.getNetworkInterfaces()
+        while (interfaces.hasMoreElements()) {
+            val iface = interfaces.nextElement()
+            if (!iface.isUp || iface.isLoopback) continue
+            iface.interfaceAddresses.forEach { ia ->
+                val bcast = ia.broadcast
+                if (bcast is Inet4Address) list.add(bcast)
+            }
+        }
+        if (list.isEmpty()) {
+            list.add(Inet4Address.getByName("255.255.255.255") as Inet4Address)
+        }
+        list.distinct()
+    }.getOrDefault(emptyList())
 }

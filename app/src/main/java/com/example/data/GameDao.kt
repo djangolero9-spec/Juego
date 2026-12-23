@@ -11,11 +11,23 @@ interface GameDao {
     @Query("SELECT * FROM player_profile WHERE id = 1 LIMIT 1")
     fun observeProfile(): Flow<PlayerProfileEntity?>
 
+    @Query("SELECT * FROM player_profile WHERE id IN (1, 2, 3) ORDER BY id ASC")
+    fun observeAllProfiles(): Flow<List<PlayerProfileEntity>>
+
     @Query("SELECT * FROM player_profile WHERE id = 1 LIMIT 1")
     suspend fun getProfile(): PlayerProfileEntity?
 
+    @Query("SELECT * FROM player_profile WHERE id = :slot LIMIT 1")
+    suspend fun getProfileBySlot(slot: Int): PlayerProfileEntity?
+
+    @Query("SELECT * FROM player_profile WHERE id IN (1, 2, 3) ORDER BY id ASC")
+    suspend fun getAllProfiles(): List<PlayerProfileEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveProfile(entity: PlayerProfileEntity)
+
+    @Query("DELETE FROM player_profile WHERE id = :slot")
+    suspend fun deleteProfileBySlot(slot: Int)
 
     @Query("SELECT * FROM saved_run ORDER BY updatedAt DESC LIMIT 1")
     fun observeLatestRun(): Flow<SavedRunEntity?>

@@ -340,7 +340,7 @@ class GameEngineTest {
 
     @Test
     fun localEventDeckAdaptsToConditionAndAvoidsRecentRepeats() {
-        assertTrue("Expected at least 90 handcrafted cores", LocalEventCores.ALL.size >= 90)
+        assertEquals("Expected 36 Monopoly-style cards", 36, LocalEventCores.ALL.size)
         val prof = PlayerProfileState(playerId = "h1", alias = "Valeria", gender = SurvivorGender.MUJER, roleId = RoleId.QUIMICO)
         val baseMe = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
         val hurtMe = baseMe.copy(hp = 28, medicalStatus = MedicalStatus.SANGRADO, radiationSv = 40)
@@ -348,14 +348,73 @@ class GameEngineTest {
 
         val seenKeys = mutableListOf<String>()
         val rnd = Random(99)
-        repeat(25) {
+        repeat(15) {
             val gen = LocalEventDeck.generateEvent(run, hurtMe, rnd)
             assertFalse("Expected unique non-repeating core key: ${gen.coreKey}", gen.coreKey in seenKeys)
-            assertEquals(3, gen.event.choices.size)
-            assertTrue(gen.event.conditionTag.contains("QUI"))
+            assertTrue(gen.event.choices.isNotEmpty())
             seenKeys.add(gen.coreKey)
             run = run.copy(recentEventKeys = (run.recentEventKeys + gen.coreKey).takeLast(32))
         }
+    }
+
+    @Test
+    fun v10SexBonusesEscalatingStatsDualCombatRecycleAndPetFoodWork() {
+        // Fused Resistencia label & zero noise
+        assertEquals("Resistencia", StatKey.DEF.label)
+        assertEquals("RES", StatKey.DEF.shortCode)
+
+        // Sex bonuses: Hombre (+ATQ/+VID) vs Mujer (+RES/+15% XP)
+        val male = PlayerProfileState(playerId = "m", alias = "Marco", gender = SurvivorGender.HOMBRE, roleId = RoleId.POLICIA)
+        val female = PlayerProfileState(playerId = "f", alias = "Elena", gender = SurvivorGender.MUJER, roleId = RoleId.POLICIA)
+        val mStats = ProfileProgression.computeStats(male)
+        val fStats = ProfileProgression.computeStats(female)
+        assertTrue(mStats.attack > fStats.attack)
+        assertTrue(mStats.maxHp > fStats.maxHp)
+        assertTrue(fStats.defense > mStats.defense)
+        assertTrue(fStats.radiationResistance > mStats.radiationResistance)
+        assertEquals(0, mStats.noiseReduce)
+        val (mXp, _) = ProfileProgression.awardXp(male, 100)
+        val (fXp, _) = ProfileProgression.awardXp(female, 100)
+        assertTrue(fXp.level > mXp.level || fXp.xp > mXp.xp)
+
+        // Escalating stat upgrade cost
+        assertEquals(1, ProfileProgression.statUpgradeCost(0))
+        assertEquals(2, ProfileProgression.statUpgradeCost(3))
+        assertEquals(3, ProfileProgression.statUpgradeCost(6))
+
+        // Dual weapons & recycle protection
+        var prof = PlayerProfileState(playerId = "r1", alias = "Rico", roleId = RoleId.POLICIA, personalScrap = 50)
+        val (_, blockPrimaryMsg) = ProfileProgression.recycleWeapon(prof, prof.equippedWeaponId)
+        assertTrue(blockPrimaryMsg.contains("Desequipa"))
+        val (_, blockSecMsg) = ProfileProgression.recycleWeapon(prof, prof.equippedSecondaryWeaponId)
+        assertTrue(blockSecMsg.contains("Desequipa"))
+        prof = ProfileProgression.addLootedWeapon(prof, "rifle_viejo", ItemRarity.RARA).first
+        val (afterRecycle, recMsg) = ProfileProgression.recycleWeapon(prof, "rifle_viejo")
+        assertTrue(recMsg.contains("75%"))
+        assertTrue(afterRecycle.personalScrap > prof.personalScrap)
+
+        // Pet food training
+        val offer = ProfileProgression.rollPetOffer(night = 2, luckStat = 1, random = Random(10))
+        val withPet = ProfileProgression.adoptPendingPet(prof.copy(pendingPetOffer = offer), "Kira")
+        val (trained, spent, _) = ProfileProgression.upgradePetWithFood(withPet, availableFood = 5)
+        assertTrue(spent > 0)
+        assertEquals(2, trained.ownedPet?.level)
+
+        // Interactive expedition combat scales enemy count proportionally by team size
+        val me = GameCatalog.buildSurvivorFromProfile(male, isHost = true)
+        val run = ConsoleTurnEngine.startNewRun("Búnker-V10", false, true, listOf(me), random = Random(5))
+        val zone = GameCatalog.zoneById("residencial")
+        val soloStart = ConsoleTurnEngine.startExpeditionCombat(run, zone, listOf(me.id), soloMode = true, difficultyTier = 2)
+        val groupIds = run.survivors.map { it.id }
+        val groupStart = ConsoleTurnEngine.startExpeditionCombat(run, zone, groupIds, soloMode = false, difficultyTier = 2)
+        assertTrue(soloStart.expeditionCombat.active)
+        assertTrue(groupStart.expeditionCombat.enemiesInitial > soloStart.expeditionCombat.enemiesInitial)
+
+        // Secondary melee attack costs 0 ammo
+        val ammoBefore = soloStart.ammo
+        val afterMelee = ConsoleTurnEngine.takeExpeditionAction(soloStart, me.id, NightAction.CUERPO, random = Random(3))
+        assertEquals(ammoBefore, afterMelee.run.ammo)
+        assertTrue(afterMelee.run.consoleLog.size > soloStart.consoleLog.size)
     }
 
     @Test

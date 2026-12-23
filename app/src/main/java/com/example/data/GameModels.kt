@@ -23,7 +23,7 @@ enum class RoleId(
 ) {
     MEDICO(
         "Médico de Urgencias", "MED", "pistol_9mm",
-        "Triage de Emergencia", "Cura +45 HP y calma -12 estrés al grupo en combate.", 4,
+        "Triage de Emergencia", "Cura +45 HP y reduce -15 Sv de radiación al grupo.", 4,
         "+30% eficacia de botiquines y antibióticos.",
         4, 2, 3, 3, 3, 3, 0xFF52F296L,
         "Botiquín abierto. Que nadie oculte una mordida.",
@@ -33,7 +33,7 @@ enum class RoleId(
     FRANCOTIRADOR(
         "Francotirador", "FRA", "rifle_viejo",
         "Tiro a la Cabeza", "Disparo perforante de triple daño que elimina varios infectados.", 3,
-        "+12% crítico en disparos nocturnos.",
+        "+12% crítico en disparos nocturnos y expediciones.",
         2, 5, 2, 5, 2, 2, 0xFF4EF0D0L,
         "Desde la ventana norte veo cómo se junta la horda.",
         "¡Uno, dos, tres... al suelo!",
@@ -59,8 +59,8 @@ enum class RoleId(
     ),
     POLICIA(
         "Oficial de Policía", "POL", "pistol_9mm",
-        "Fuego Disciplinado", "Ráfaga precisa que abate 2× objetivos y baja pánico.", 3,
-        "+25% daño contra asaltantes y menor estrés nocturno.",
+        "Fuego Disciplinado", "Ráfaga precisa que abate 2× objetivos y frena la horda.", 3,
+        "+25% daño contra asaltantes y mayor firmeza en combate.",
         3, 4, 3, 4, 4, 2, 0xFF6BC5FFL,
         "Cuenten munición. Cada bala vale una vida.",
         "¡Fuego a discreción, perímetro limpio!",
@@ -68,7 +68,7 @@ enum class RoleId(
     ),
     EXPLORADOR(
         "Explorador Urbano", "EXP", "cuchillo_viejo",
-        "Bengala de Señuelo", "Distrae la horda (-35% daño recibido) y reduce ruido.", 3,
+        "Bengala de Señuelo", "Distrae a los infectados (-35% daño recibido) y frena emboscadas.", 3,
         "-30% riesgo de emboscada y +20% botín hallado.",
         3, 3, 2, 4, 4, 5, 0xFFB8FF59L,
         "Conozco tres atajos si toca correr.",
@@ -77,8 +77,8 @@ enum class RoleId(
     ),
     COCINERO(
         "Cocinero de Campaña", "COC", "cuchillo_viejo",
-        "Café Nuclear", "Sube moral (-22 estrés a todos) y +20 HP al grupo.", 4,
-        "La comida y agua rinden más y reducen estrés extra.",
+        "Ración Caliente", "Recupera +25 HP y reduce -10 Sv de radiación a todos.", 4,
+        "La comida y agua rinden un 30% más para el grupo.",
         4, 3, 3, 2, 4, 4, 0xFFFFC966L,
         "Si sobrevivimos, reparto doble ración.",
         "¡Ánimo arriba, todavía respiramos!",
@@ -135,10 +135,17 @@ enum class SurvivorGender(
     val label: String,
     val pronoun: String,
     val articleIndef: String,
-    val companionWord: String
+    val companionWord: String,
+    val bonusDesc: String
 ) {
-    HOMBRE("Hombre", "él", "un", "compañero"),
-    MUJER("Mujer", "ella", "una", "compañera")
+    HOMBRE("Hombre", "él", "un", "compañero", "+2 Fuerza (ATQ) · +1 Vida (VID)"),
+    MUJER("Mujer", "ella", "una", "compañera", "+2 Resistencia (RES) · +15% XP e Inteligencia")
+}
+
+enum class GraphicsQuality(val label: String, val desc: String) {
+    BAJA("Baja", "Sin efectos de brillo ni partículas (máx. fluidez)"),
+    MEDIA("Media", "CRT suave y animaciones ligeras"),
+    ALTA("Alta", "Brillo CRT, scanlines y ceniza radiactiva")
 }
 
 fun inflectSpanish(
@@ -199,20 +206,20 @@ enum class PetSpecies(
     val baseLoot: Int,
     val accentHex: Long
 ) {
-    PERRO_K9("Pastor K-9", "Cobre", "Ataca infectados de noche y olfatea munición.", 6, 2, 4, 8, 0xFFFFB347L),
-    GATO_CALLE("Gato Urbano", "Estática", "Reduce mucho el estrés y el ruido en expediciones.", 2, 3, 12, 6, 0xFF4EF0D0L),
-    CUERVO("Cuervo Adiestrado", "Cassette", "Trae chatarra y objetos curiosos tras cada salida.", 3, 1, 5, 16, 0xFFB388FFL),
+    PERRO_K9("Pastor K-9", "Cobre", "Ataca infectados en combate y olfatea munición extra.", 6, 2, 4, 8, 0xFFFFB347L),
+    GATO_CALLE("Gato Urbano", "Estática", "Aumenta Resistencia a radiación y evita emboscadas.", 2, 3, 12, 6, 0xFF4EF0D0L),
+    CUERVO("Cuervo Adiestrado", "Cassette", "Trae chatarra y objetos útiles tras cada salida.", 3, 1, 5, 16, 0xFFB388FFL),
     HURON("Hurón Eléctrico", "Voltio", "Distrae enemigos y amortigua mordidas.", 5, 6, 4, 6, 0xFF52F296L),
-    MINI_BOT("Mini-Bot 80s", "Bip-84", "Ahorra energía y repara barricada cada amanecer.", 3, 7, 6, 10, 0xFFFF5E7EL)
+    MINI_BOT("Mini-Bot 80s", "Bip-84", "Repara la barricada y filtra radiación cada amanecer.", 3, 7, 6, 10, 0xFFFF5E7EL)
 }
 
-enum class StatKey(val label: String, val desc: String) {
-    VID("VID", "+16 salud máxima por punto"),
-    ATQ("ATQ", "+4 daño de arma y combate"),
-    DEF("DEF", "+3 defensa y menor daño de mordida"),
-    PRE("PRE", "+4% probabilidad de crítico"),
-    VEL("VEL", "+4% evasión y menor fatiga"),
-    SUE("SUE", "+6% rareza de botín, XP y suerte en rescates")
+enum class StatKey(val label: String, val shortCode: String, val desc: String) {
+    VID("Vida", "VID", "+18 HP máximo por nivel"),
+    ATQ("Ataque", "ATQ", "+5 daño con tus armas de fuego y golpe"),
+    DEF("Resistencia", "RES", "+4 defensa, menos daño de heridas y radiación"),
+    PRE("Precisión", "PRE", "+4% probabilidad de golpe crítico"),
+    VEL("Velocidad", "VEL", "+4% evasión contra ataques y mordidas"),
+    SUE("Suerte", "SUE", "+6% rareza de botín, XP y éxito en rescates")
 }
 
 enum class WeatherType(val label: String, val enemyDmgMult: Float, val stressPenalty: Int, val accuracyPenalty: Int) {
@@ -226,8 +233,8 @@ enum class WeatherType(val label: String, val enemyDmgMult: Float, val stressPen
 enum class MedicalStatus(val label: String, val hex: Long, val treatmentHint: String) {
     SANO("Sano", 0xFF4EF0A8L, ""),
     SANGRADO("Sangrado", 0xFFFF7A59L, "Requiere Botiquín: pierde salud cada turno."),
-    TRAUMA("Trauma", 0xFFFFB347L, "Requiere Botiquín: reduce ataque y eleva estrés."),
-    FRACTURA("Fractura", 0xFFE8C547L, "Requiere Botiquín: reduce defensa y evasión."),
+    TRAUMA("Trauma", 0xFFFFB347L, "Requiere Botiquín: reduce tu ataque."),
+    FRACTURA("Fractura", 0xFFE8C547L, "Requiere Botiquín: reduce tu resistencia y evasión."),
     HERIDO("Herido", 0xFFE8C547L, "Requiere Botiquín."),
     ENFERMO("Enfermo", 0xFFFF9E44L, "Requiere Antibiótico: empeora el desgaste."),
     INFECCION("Infección", 0xFFFF5E7EL, "Mordida activa: requiere Antibiótico urgente.");
@@ -277,7 +284,10 @@ enum class ConsoleTag(val prefix: String, val hex: Long) {
     COMBATE("NOCHE", 0xFFFF884DL),
     MUERTE("CAÍDO", 0xFFFF5E7EL),
     AMANECER("AMANECER", 0xFF4EF0A8L),
-    MASCOTA("MASCOTA", 0xFF4EF0D0L)
+    MASCOTA("MASCOTA", 0xFF4EF0D0L),
+    GANANCIA("+", 0xFF4EF0A8L),
+    PERDIDA("-", 0xFFFF5E7EL),
+    TOTAL("TOTAL", 0xFFFFB347L)
 }
 
 enum class ResourceItemType(val label: String, val unitDesc: String) {
@@ -299,13 +309,13 @@ enum class RequestKind(val label: String) {
 }
 
 enum class NightAction(val label: String, val desc: String) {
-    DISPARAR("DISPARAR", "Alto daño a la horda (gasta 3 munición, +ruido)."),
-    CUERPO("CUERPO A CUERPO", "Sin munición, pero hay riesgo de mordida/infección."),
-    HABILIDAD("HABILIDAD", "Usa la habilidad especial de tu rol."),
-    CURAR("BOTIQUÍN", "Cura +55 HP propios o del aliado más herido."),
-    ANTIBIOTICO("ANTIBIÓTICO", "Cura una infección antes de que sea fatal."),
-    PASTILLAS_YODO("YODO", "Reduce radiación propia o del aliado más irradiado."),
-    REPARAR("REPARAR", "Gasta 10 chatarra para reforzar la barricada."),
+    DISPARAR("DISPARAR", "Ataque a distancia con tu arma principal (gasta munición)."),
+    CUERPO("GOLPEAR", "0 munición: ataca con tu arma cuerpo a cuerpo secundaria."),
+    HABILIDAD("HABILIDAD", "Usa la habilidad especial de tu clase."),
+    CURAR("BOTIQUÍN", "Cura +55 HP y cierra heridas físicas."),
+    ANTIBIOTICO("ANTIBIÓTICO", "Cura una infección por mordida o enfermedad."),
+    PASTILLAS_YODO("YODO", "Reduce -45 Sv de radiación."),
+    REPARAR("REPARAR", "Gasta 10 CH para reforzar la barricada."),
     CUBRIR("CUBRIRSE", "Reduce daño recibido en la contraofensiva.")
 }
 
@@ -479,7 +489,8 @@ data class ConsoleEntry(
     val phase: GamePhase,
     val tag: ConsoleTag,
     val author: String,
-    val text: String
+    val text: String,
+    val tone: String = "" // "", "GAIN", "LOSS", "TOTAL_POS", "TOTAL_NEG"
 )
 
 @JsonClass(generateAdapter = true)
@@ -517,11 +528,14 @@ data class DayChoiceState(
     val medDelta: Int = 0,
     val antibioticDelta: Int = 0,
     val calmDelta: Int = 0,
+    val petFoodDelta: Int = 0,
     val barricadeDelta: Int = 0,
     val noiseDelta: Int = 0,
     val hpDelta: Int = 0,
     val stressDelta: Int = 0,
     val affinityDelta: Int = 0,
+    val woundOnPick: MedicalStatus? = null,
+    val xpReward: Int = 0,
     val requestHelpItem: String = "" // optional: spawns a request to teammates!
 )
 
@@ -568,7 +582,9 @@ data class SurvivorState(
     val radiationResistance: Int = 0,
     val noiseReduce: Int = 0,
     val weaponName: String = "Pistola 9mm",
-    val secondaryWeaponName: String = "Cuchillo de Supervivencia",
+    val secondaryWeaponName: String = "Cuchillo Oxidado",
+    val secondaryWeaponRarity: ItemRarity = ItemRarity.COMUN,
+    val secondaryWeaponDamage: Int = 18,
     val weaponRarity: ItemRarity = ItemRarity.COMUN,
     val weaponStars: Int = 1,
     val weaponUpgrade: Int = 0,
@@ -604,7 +620,29 @@ data class NightCombatState(
     val nightTurnIndex: Int = 0,
     val roundNumber: Int = 1,
     val killsThisNight: Int = 0,
-    val bitesThisNight: Int = 0
+    val bitesThisNight: Int = 0,
+    val distanceMeters: Int = 300
+)
+
+@JsonClass(generateAdapter = true)
+data class ExpeditionCombatState(
+    val active: Boolean = false,
+    val zoneId: String = "",
+    val zoneName: String = "",
+    val difficultyTier: Int = 1,
+    val soloMode: Boolean = true,
+    val participantIds: List<String> = emptyList(),
+    val enemiesInitial: Int = 0,
+    val enemiesRemaining: Int = 0,
+    val runnersRemaining: Int = 0,
+    val shamblersRemaining: Int = 0,
+    val specialistsRemaining: Int = 0,
+    val distanceMeters: Int = 240,
+    val roundNumber: Int = 1,
+    val turnInTeamIndex: Int = 0,
+    val killsThisExp: Int = 0,
+    val ammoSpent: Int = 0,
+    val radiationGained: Int = 0
 )
 
 @JsonClass(generateAdapter = true)
@@ -641,6 +679,7 @@ data class RunSnapshot(
     val affinities: Map<String, Int> = emptyMap(),
     val consoleLog: List<ConsoleEntry> = emptyList(),
     val nightCombat: NightCombatState = NightCombatState(),
+    val expeditionCombat: ExpeditionCombatState = ExpeditionCombatState(),
     val totalRunKills: Int = 0,
     val totalRescues: Int = 0,
     val totalDeaths: Int = 0,

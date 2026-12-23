@@ -22,14 +22,12 @@ object GameCatalog {
     const val TOTAL_SURVIVORS = 4
 
     val prologueSections: List<Pair<String, String>> = listOf(
-        "7 DE OCTUBRE DE 1986 · HOSPITAL SANTA BRUMA" to
-            "Todo comenzó como una supuesta neumonía hemorrágica en la planta 4. En cuestión de horas los médicos cayeron con fiebre negra y los primeros enfermos mordieron a los celadores dentro de las ambulancias.",
-        "23:15 · EL APAGÓN DE LA FRECUENCIA 86" to
-            "La Guardia Civil cerró los puentes del río entre disparos y barricadas en llamas. La emisora estatal repitió tres veces el protocolo de cuarentena en FM-86 antes de hundirse en un pitido muerto.",
-        "03:40 · CUATRO DESCONOCIDOS BAJO EL CEMENTO" to
-            "Corriendo bajo la lluvia cenicienta, cuatro personas lograron deslizarse al sótano blindado antes de que cayera el portón hidráulico. Nadie se conoce, el aire huele a óxido y nadie sabe si volverá a ver el cielo limpio.",
-        "REGLAS DE HIERRO PARA CINCUENTA NOCHES" to
-            "Cada jornada exige decisiones humanas y duras: administrar comida, agua y medicinas; salir al exterior si hace falta; curar sangrados, fracturas o mordidas a tiempo antes de que empeoren; y resistir juntos la oleada cuando cae la noche."
+        "TRANSMISIÓN FM-86 · EL DÍA DEL DESTELLO" to
+            "El brote nació en el Hospital Santa Bruma en octubre de 1986. En 48 horas la infección tomó tres ciudades. Como último recurso, el alto mando lanzó bombas nucleares tácticas para contener el contagio.",
+        "AFUERA · CENIZA, MUTANTES Y SAQUEADORES" to
+            "Ahora el cielo escupe ceniza radiactiva y allá afuera no solo caminan infectados: también vagan mutantes irradiados y saqueadores desesperados buscando comida, armas y refugio.",
+        "4 SOBREVIVIENTES · 50 NOCHES" to
+            "Cuatro sobrevivientes alcanzaron este búnker antes del cierre hidráulico. Tu meta: sobrevivir 50 noches administrando suministros, curando heridas y defendiendo el portón juntos."
     )
 
     val weapons: List<WeaponDef> = listOf(
@@ -304,18 +302,14 @@ object GameCatalog {
     }
 
     fun storySnippetForNight(night: Int): String = when (night) {
-        1 -> "El portón de acero se cerró a vuestras espaldas. En la consola aún titila el último aviso de FM-86: «Si alguien sangra o muestra una mordida, no esperen al amanecer»."
-        5 -> "El aislamiento empieza a morder la cordura. Cada paso fuera del corredor deja marcas frescas de uñas en los conductos de ventilación."
-        10 -> "¡ALERTA ROJA EN EL PERÍMETRO! El Coloso de Asfalto avanza arrastrando cadenas contra el portón principal."
-        20 -> "¡ALERTA DE CUARENTENA! El Sargento Bio-Cero rodea la manzana con bengalas carmesí y desertores infectados."
-        30 -> "¡FRECUENCIA SECUESTRADA! La Locutora Infectada emite aullidos desde los altavoces del barrio, enloqueciendo a la horda."
-        40 -> "¡TEMBLOR SUBTERRÁNEO! El Titán del Búnker golpea el hormigón armado buscando abrir la cámara."
-        50 -> "¡NOCHE 50 · EL ORIGEN! Paciente Cero surge entre la niebla verde de Santa Bruma. Es la última noche para demostrar que la humanidad resiste."
-        else -> listOf(
-            "La noche $night cae con olor a cable quemado. Los cuatro escucháis respirar la calle al otro lado del acero.",
-            "Cae la noche $night: un viejo radiocasete en la calle vuelve a encenderse solo, marcando el paso de una nueva oleada.",
-            "Noche $night: alguien ajusta los cerrojos en silencio mientras las primeras sombras rozan las mirillas."
-        )[night % 3]
+        1 -> "El portón blindado quedó sellado. Primer destello nuclear visible por las mirillas: toca aguantar la primera oleada."
+        5 -> "La ceniza radiactiva ya cubre los tejados. Los infectados y saqueadores aprenden dónde hay luz."
+        10 -> "¡ALERTA ROJA! El Coloso de Asfalto avanza hacia el portón principal."
+        20 -> "¡ALERTA DE CUARENTENA! El Sargento Bio-Cero rodea el perímetro con mutantes irradiados."
+        30 -> "¡FRECUENCIA SECUESTRADA! La Locutora Infectada atrae a una horda frenética."
+        40 -> "¡TEMBLOR NUCLEAR! El Titán del Búnker golpea el hormigón armado."
+        50 -> "¡NOCHE 50 · PACIENTE CERO! La última oleada antes de asegurar la sobrevivencia."
+        else -> "Noche $night: la sirena del sótano parpadea y las sombras se reúnen frente a la barricada."
     }
 
     fun weatherForNight(night: Int): WeatherType {
@@ -344,43 +338,33 @@ object GameCatalog {
     private val nightChroniclesPool: List<NightChronicleEvent> = listOf(
         NightChronicleEvent(
             title = "Goteo en la tubería maestra",
-            chronicle = "Cuando el tiroteo se apaga, el grupo revisa las válvulas del sótano. Alguien logra filtrar agua limpia del condensador mientras el resto se vende las manos temblorosas en silencio.",
-            waterDelta = 2, calmDelta = 1, stressDeltaAll = -4
+            chronicle = "Al apagarse el tiroteo, alguien filtra agua limpia del condensador.",
+            waterDelta = 2
         ),
         NightChronicleEvent(
-            title = "Voces en la banda corta",
-            chronicle = "Entre la estática de madrugada se escucha a una madre llamando por radio desde el distrito norte antes de que un portazo corte la señal. Todos guardan silencio junto a la mesa.",
-            stressDeltaAll = 6, energyDelta = -1
+            title = "Chatarra junto al portón",
+            chronicle = "Con las primeras luces el grupo recoge placas y munición usable en la entrada.",
+            scrapDelta = 6, ammoDelta = 3
         ),
         NightChronicleEvent(
-            title = "Casquillos y chatarra aprovechable",
-            chronicle = "Con las primeras luces, el equipo barre los restos clavados en las planchas del portón y recupera piezas metálicas y dos cargadores intactos.",
-            scrapDelta = 6, ammoDelta = 3, stressDeltaAll = -2
+            title = "Ración caliente al alba",
+            chronicle = "Una lata de caldo caliente ayuda a recuperar fuerzas tras la guardia.",
+            foodDelta = 1, hpDeltaAll = 6
         ),
         NightChronicleEvent(
-            title = "Caldo caliente en lata",
-            chronicle = "Alguien calienta sopa en el hornillo de alcohol y reparte tazas humeantes antes del amanecer. Por diez minutos, nadie mira hacia la puerta blindada.",
-            foodDelta = 1, hpDeltaAll = 6, stressDeltaAll = -7
+            title = "Bisagra cedida",
+            chronicle = "Un último golpe dejó suelta la viga superior; la barricada necesita reparación.",
+            barricadeDelta = -12, scrapDelta = 3
         ),
         NightChronicleEvent(
-            title = "Bisagra cedida al amanecer",
-            chronicle = "Un último golpe sordo desde el callejón deja floja la viga superior. El grupo pasa la última hora de guardia encajando cuñas de hierro para que el día no entre con visitas.",
-            barricadeDelta = -14, scrapDelta = 2, stressDeltaAll = 4
+            title = "Bolsa médica intacta",
+            chronicle = "Tras revisar el conducto aparece un botiquín olvidado de la evacuación.",
+            medDelta = 1
         ),
         NightChronicleEvent(
-            title = "Bolsa médica olvidada en el conducto",
-            chronicle = "Al limpiar el filtro de aire superior cae un paquete envuelto en plástico militar de los primeros días de evacuación: vendajes limpios y un par de sobres de suero.",
-            medDelta = 1, stressDeltaAll = -3
-        ),
-        NightChronicleEvent(
-            title = "Pesadilla compartida",
-            chronicle = "Un zumbido eléctrico sacude las bombillas y despierta al grupo entre sobresaltos y susurros nerviosos. La falta de sueño pesa más que el acero.",
-            energyDelta = -2, stressDeltaAll = 7
-        ),
-        NightChronicleEvent(
-            title = "Cinta de música intacta",
-            chronicle = "En el fondo de una mochila olvidada aparece una vieja cinta de 1985. La música suena bajita en el comedor y devuelve un instante de normalidad al búnker.",
-            calmDelta = 1, stressDeltaAll = -6
+            title = "Viento de ceniza nuclear",
+            chronicle = "El cielo amanece color ámbar y la radiación afuera obliga a cerrar compuertas.",
+            scrapDelta = 4
         )
     )
 
@@ -388,11 +372,54 @@ object GameCatalog {
         return nightChroniclesPool[(night + random.nextInt(nightChroniclesPool.size)) % nightChroniclesPool.size]
     }
 
+    /**
+     * Crónica dinámica del amanecer basada en sobrevivientes vivos, salud y radiación real del grupo.
+     */
+    fun buildDynamicDawnChronicle(run: RunSnapshot): Pair<String, String> {
+        val living = run.livingSurvivors()
+        val deadCount = run.survivors.size - living.size
+        val avgHpPct = if (living.isEmpty()) 0 else {
+            living.sumOf { (it.hp * 100) / it.maxHp.coerceAtLeast(1) } / living.size
+        }
+        val maxRad = living.maxOfOrNull { it.radiationSv } ?: 0
+        val statusLabel = when {
+            avgHpPct <= 40 -> "SALUD CRÍTICA"
+            avgHpPct <= 70 -> "SALUD BAJA"
+            maxRad >= 50 -> "RADIACIÓN ALTA"
+            else -> "ESTABLE"
+        }
+        val title = "AMANECER DÍA ${run.nightNumber} · ${living.size}/${run.survivors.size} VIVOS · $statusLabel"
+        val injured = living.minByOrNull { it.hp.toFloat() / it.maxHp.coerceAtLeast(1) }
+        val lead = living.firstOrNull()?.name ?: "El grupo"
+        val body = buildString {
+            append("El portón chirrió toda la madrugada bajo golpes secos. ")
+            if (injured != null && avgHpPct <= 65) {
+                append("${injured.name} apenas sostiene el vendaje mientras $lead reparte la ración. ")
+            } else {
+                append("$lead revisa el cerrojo y reparte el turno de agua tibia. ")
+            }
+            if (maxRad >= 40) {
+                append("La radiación subió afuera (${maxRad}Sv máx), ")
+            } else {
+                append("Las placas del sótano aguantaron otra noche, ")
+            }
+            if (deadCount > 0) {
+                append("quedan ${living.size} en pie y nadie pregunta por quien no regresó.")
+            } else {
+                append("y los ${living.size} siguen en pie listos para el nuevo día.")
+            }
+        }
+        return title to body
+    }
+
     fun buildSurvivorFromProfile(profile: PlayerProfileState, isHost: Boolean): SurvivorState {
         val computed = ProfileProgression.computeStats(profile)
         val wOwned = profile.ownedWeapons.firstOrNull { it.weaponId == profile.equippedWeaponId }
             ?: profile.ownedWeapons.first()
         val wDef = weaponById(wOwned.weaponId)
+        val secOwned = profile.ownedWeapons.firstOrNull { it.weaponId == profile.equippedSecondaryWeaponId }
+            ?: profile.ownedWeapons.firstOrNull { it.weaponId != wOwned.weaponId && weaponById(it.weaponId).isMelee }
+        val secDef = secOwned?.let { weaponById(it.weaponId) }
         val pet = profile.ownedPet
         return SurvivorState(
             id = profile.playerId,
@@ -410,13 +437,16 @@ object GameCatalog {
             attack = computed.attack,
             defense = computed.defense,
             critChance = computed.critChance,
-            radiationResistance = computed.radiationResistance,
-            noiseReduce = computed.noiseReduce,
+            radiationResistance = computed.defense,
+            noiseReduce = 0,
             weaponName = wDef.name,
             weaponRarity = wOwned.rarity,
             weaponStars = wOwned.qualityStars,
             weaponUpgrade = wOwned.upgradeLevel,
             isMelee = wDef.isMelee,
+            secondaryWeaponName = secDef?.name ?: "Cuchillo Oxidado",
+            secondaryWeaponRarity = secOwned?.rarity ?: ItemRarity.COMUN,
+            secondaryWeaponDamage = secDef?.let { (it.baseDamage + (secOwned?.upgradeLevel ?: 0) * 5) } ?: 18,
             petName = pet?.customName,
             petSpecies = pet?.species,
             petBonusAtq = pet?.bonusAtq ?: 0,
@@ -459,9 +489,21 @@ object GameCatalog {
         excludeIds: Set<String>,
         neededCount: Int,
         excludedRoles: Set<RoleId> = emptySet(),
+        targetLevel: Int = 1,
+        targetAttack: Int = 0,
+        targetDefense: Int = 0,
+        targetMaxHp: Int = 0,
         random: Random = Random.Default
     ): List<SurvivorState> {
         if (neededCount <= 0) return emptyList()
+        val scaledLvl = targetLevel.coerceAtLeast(1)
+        val dangerCap = when {
+            scaledLvl >= 12 -> 5
+            scaledLvl >= 8 -> 4
+            scaledLvl >= 5 -> 3
+            scaledLvl >= 3 -> 2
+            else -> 1
+        }
         val shuffledNames = aiNamePool
             .filterNot { candidate ->
                 val clean = candidate.name.lowercase().replace("í", "i").replace("á", "a").replace("é", "e").replace("ó", "o").replace("ú", "u")
@@ -476,10 +518,29 @@ object GameCatalog {
 
         return shuffledNames.mapIndexed { idx, identity ->
             val role = roleQueue[idx % roleQueue.size]
-            val w = weaponById(role.starterWeaponId)
-            val maxHp = 105 + role.baseVid * 16 +
-                (if (role == RoleId.BOMBERO) 35 else 0) +
-                (if (role == RoleId.VIGILANTE) 20 else 0)
+            val eligiblePrimary = weapons.filter { !it.isMelee && it.minZoneDanger <= dangerCap }.ifEmpty { listOf(weaponById(role.starterWeaponId)) }
+            val eligibleMelee = weapons.filter { it.isMelee && it.minZoneDanger <= dangerCap }.ifEmpty { listOf(weaponById("bate_madera")) }
+            val w = eligiblePrimary.random(random)
+            val sec = eligibleMelee.random(random)
+            val rarity = when {
+                scaledLvl >= 10 -> ItemRarity.EPICA
+                scaledLvl >= 6 -> ItemRarity.RARA
+                scaledLvl >= 3 -> ItemRarity.POCO_COMUN
+                else -> ItemRarity.COMUN
+            }
+            val upgradeLvl = (scaledLvl / 2).coerceIn(0, 6)
+            val genderHp = if (identity.gender == SurvivorGender.HOMBRE) 18 else 0
+            val genderAtq = if (identity.gender == SurvivorGender.HOMBRE) 8 else 0
+            val genderRes = if (identity.gender == SurvivorGender.MUJER) 6 else 0
+            val baseMaxHp = 115 + (role.baseVid + scaledLvl - 1) * 16 + genderHp +
+                (if (role == RoleId.BOMBERO) 30 else 0) +
+                (if (role == RoleId.VIGILANTE) 18 else 0)
+            val finalMaxHp = if (targetMaxHp > 0) ((baseMaxHp + targetMaxHp) / 2).coerceAtLeast(baseMaxHp - 20) else baseMaxHp
+            val baseAtk = w.baseDamage + (role.baseAtq + scaledLvl - 1) * 4 + genderAtq + upgradeLvl * 4
+            val finalAtk = if (targetAttack > 0) ((baseAtk + targetAttack) / 2).coerceAtLeast(w.baseDamage + 10) else baseAtk
+            val baseDef = 5 + (role.baseDef + scaledLvl - 1) * 3 + genderRes +
+                (if (role == RoleId.VIGILANTE) 5 else 0) + (if (role == RoleId.QUIMICO) 6 else 0)
+            val finalDef = if (targetDefense > 0) ((baseDef + targetDefense) / 2).coerceAtLeast(baseDef - 4) else baseDef
             val slug = identity.name.lowercase()
                 .replace("í", "i").replace("á", "a").replace("é", "e").replace("ó", "o").replace("ú", "u")
             SurvivorState(
@@ -488,22 +549,25 @@ object GameCatalog {
                 gender = identity.gender,
                 roleId = role,
                 isHuman = false,
-                level = 1,
-                maxHp = maxHp,
-                hp = maxHp,
-                hunger = 82,
-                thirst = 82,
+                level = scaledLvl,
+                maxHp = finalMaxHp,
+                hp = finalMaxHp,
+                hunger = 84,
+                thirst = 84,
                 radiationSv = 0,
-                attack = w.baseDamage + role.baseAtq * 4,
-                defense = 4 + role.baseDef * 3 + (if (role == RoleId.VIGILANTE) 6 else 0),
-                critChance = 8 + role.basePre * 4 + if (role == RoleId.FRANCOTIRADOR) 12 else 0,
-                radiationResistance = if (role == RoleId.QUIMICO) 15 else 0,
-                noiseReduce = if (role == RoleId.EXPLORADOR) 6 else 0,
+                attack = finalAtk,
+                defense = finalDef,
+                critChance = (10 + (role.basePre + scaledLvl / 2) * 3 + if (role == RoleId.FRANCOTIRADOR) 10 else 0).coerceAtMost(65),
+                radiationResistance = finalDef,
+                noiseReduce = 0,
                 weaponName = w.name,
-                weaponRarity = ItemRarity.COMUN,
-                weaponStars = 1,
-                weaponUpgrade = 0,
-                isMelee = w.isMelee
+                weaponRarity = rarity,
+                weaponStars = 1 + (scaledLvl / 4).coerceAtMost(2),
+                weaponUpgrade = upgradeLvl,
+                isMelee = w.isMelee,
+                secondaryWeaponName = sec.name,
+                secondaryWeaponRarity = rarity,
+                secondaryWeaponDamage = sec.baseDamage + upgradeLvl * 4
             )
         }
     }

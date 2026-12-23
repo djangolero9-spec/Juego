@@ -20,7 +20,7 @@ import com.example.ui.screens.*
 import com.example.ui.theme.CrtVoid
 import com.example.ui.theme.FrecuenciaCeroTheme
 import com.example.vm.AppScreen
-import com.example.vm.ConsoleTab
+import com.example.vm.FloatingPanel
 import com.example.vm.GameUiState
 import com.example.vm.GameViewModel
 
@@ -70,16 +70,22 @@ private fun FrecuenciaCeroApp(
                     state = state,
                     onContinueSlot = { slotId -> vm.continueSavedRun(slotId) },
                     onDeleteSlot = vm::deleteCampaignSlot,
-                    onStartNewCampaign = { alias, gender, roomName, role, betrayal ->
-                        vm.startSoloRun(alias, gender, roomName, role, betrayal)
-                    },
-                    onHostOnline = { vm.openOnlineLobby(asHost = true) },
-                    onJoinOnline = { vm.openOnlineLobby(asHost = false) },
+                    onStartNewCampaign = { roomName -> vm.startSoloRun(roomName) },
                     onHostWifi = vm::openHostLobby,
                     onJoinWifi = vm::openJoinLobby,
+                    onReconnectWifi = vm::reconnectLastLan,
                     onOpenEquipment = { openEquipmentFrom(AppScreen.TITLE) },
+                    onOpenOptions = vm::openOptions,
+                    onCloseOptions = vm::closeOptions,
+                    onOpenCreateProfile = vm::openCreateProfileDialog,
+                    onCloseCreateProfile = vm::closeCreateProfileDialog,
+                    onCreateProfile = vm::createProfileInSlot,
+                    onSwitchProfile = vm::switchProfileSlot,
+                    onDeleteProfile = vm::deleteProfileSlot,
                     onToggleSound = vm::toggleSound,
-                    onToggleVoice = vm::toggleVoice
+                    onToggleMusic = vm::toggleMusic,
+                    onToggleVoice = vm::toggleVoice,
+                    onSetGraphicsQuality = vm::setGraphicsQuality
                 )
 
                 AppScreen.EQUIPMENT -> {
@@ -87,18 +93,16 @@ private fun FrecuenciaCeroApp(
                     EquipmentScreen(
                         state = state,
                         onBack = { vm.navigate(previousBeforeEquipment) },
-                        onAliasChange = vm::updateAlias,
-                        onGenderChange = vm::updateGender,
-                        onSelectRole = vm::selectRole,
                         onSpendStat = vm::spendStat,
                         onEquipWeapon = vm::equipWeapon,
                         onUpgradeWeapon = vm::upgradeWeapon,
+                        onRecycleWeapon = vm::recycleWeapon,
                         onFuseWeapon = vm::fuseWeapon,
                         onEquipArmor = vm::equipArmor,
                         onUpgradeArmor = vm::upgradeArmor,
+                        onRecycleArmor = vm::recycleArmor,
                         onAdoptPet = vm::adoptPet,
                         onRejectPet = vm::rejectPet,
-                        onRenamePet = vm::renamePet,
                         onUpgradePet = vm::upgradePet
                     )
                 }
@@ -114,22 +118,20 @@ private fun FrecuenciaCeroApp(
                             vm.leaveAllMultiplayer()
                             vm.navigate(AppScreen.TITLE)
                         },
-                        onLobbyOptionsChange = vm::setLobbyOptions,
+                        onLobbyRoomNameChange = { vm.setLobbyOptions(it) },
+                        onRefreshScan = vm::refreshLanDiscovery,
                         onConnectToHost = vm::connectToHost,
+                        onReconnectLast = vm::reconnectLastLan,
                         onLaunchHost = vm::launchHostMatch,
                         onEnterClient = vm::enterMatchAsClient,
-                        onCreateOnlineRoom = vm::createOnlineRoom,
-                        onJoinOnlineRoom = vm::joinOnlineRoom,
-                        onLaunchOnlineHost = vm::launchOnlineHostMatch,
-                        onOnlineAuthChanged = vm::refreshOnlineAuthState,
                         onDismissError = vm::dismissError
                     )
                 }
 
                 AppScreen.CONSOLE_GAME -> {
                     BackHandler {
-                        if (state.activeTab != ConsoleTab.CONSOLA) {
-                            vm.selectTab(ConsoleTab.CONSOLA)
+                        if (state.openPanel != FloatingPanel.NONE) {
+                            vm.closeFloatingPanel()
                         } else {
                             vm.leaveAllMultiplayer()
                             vm.navigate(AppScreen.TITLE)
@@ -137,9 +139,10 @@ private fun FrecuenciaCeroApp(
                     }
                     ConsoleGameScreen(
                         state = state,
-                        onSelectTab = vm::selectTab,
-                        onSelectDayStage = vm::setDayStage,
+                        onOpenPanel = vm::setFloatingPanel,
+                        onClosePanel = vm::closeFloatingPanel,
                         onSelectExploreTier = vm::selectExploreTier,
+                        onResetExploreTier = vm::resetExploreTierPick,
                         onDismissPrologue = vm::dismissPrologue,
                         onSkipTypewriter = vm::skipTypewriter,
                         onRequestAiEvent = vm::requestTurnAiEvent,
@@ -154,7 +157,7 @@ private fun FrecuenciaCeroApp(
                         onExploreSolo = vm::exploreSolo,
                         onInviteGroupExpedition = vm::inviteGroupExpedition,
                         onEndTurn = vm::endTurn,
-                        onNightAction = vm::takeNightAction,
+                        onCombatAction = vm::takeCombatAction,
                         onSurrender = vm::surrenderCampaign,
                         onOpenEquipment = { openEquipmentFrom(AppScreen.CONSOLE_GAME) },
                         onExitToTitle = {
@@ -175,10 +178,7 @@ private fun FrecuenciaCeroApp(
                     GameOverScreen(
                         state = state,
                         onOpenEquipment = { openEquipmentFrom(AppScreen.GAME_OVER) },
-                        onRestartNight1 = {
-                            val role = state.run?.lockedRoleId ?: state.profile.roleId
-                            vm.startSoloRun(chosenRole = role)
-                        },
+                        onRestartNight1 = { vm.startSoloRun() },
                         onReturnTitle = {
                             vm.leaveLan()
                             vm.navigate(AppScreen.TITLE)

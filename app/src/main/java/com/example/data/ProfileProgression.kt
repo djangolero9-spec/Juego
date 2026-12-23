@@ -20,6 +20,8 @@ object ProfileProgression {
     fun weaponUpgradeCost(ow: OwnedWeapon): Int = 26 + ow.upgradeLevel * 22
     fun armorUpgradeCost(oa: OwnedArmor): Int = if (oa.duplicates > 0) 0 else 20 + oa.upgradeLevel * 18
 
+    fun statUpgradeCost(currentInvested: Int): Int = 1 + (currentInvested / 3)
+
     fun computeStats(profile: PlayerProfileState): ComputedStats {
         val role = profile.roleId
         val wOwned = profile.ownedWeapons.firstOrNull { it.weaponId == profile.equippedWeaponId }
@@ -31,47 +33,53 @@ object ProfileProgression {
         val weaponDmg = (wDef.baseDamage * wMult + (wOwned?.upgradeLevel ?: 0) * 8).roundToInt()
 
         var gearVid = 0
-        var gearDef = 0
+        var gearRes = 0
         var gearAtq = 0
         var gearPre = 0
         var gearRadiationRes = 0
-        var gearNoise = 0
         EquipSlot.entries.forEach { slot ->
             val eqId = profile.equippedArmorIds[slot.name] ?: return@forEach
             val owned = profile.ownedArmors.firstOrNull { it.itemId == eqId && it.slot == slot } ?: return@forEach
             val def = GameCatalog.armorById(owned.itemId)
             val mult = owned.rarity.powerMult * (1f + owned.upgradeLevel * 0.11f)
             gearVid += (def.baseVid * mult).roundToInt()
-            gearDef += (def.baseDef * mult).roundToInt()
+            gearRes += (def.baseDef * mult).roundToInt()
             gearAtq += (def.baseAtq * mult).roundToInt()
             gearPre += (def.basePre * mult).roundToInt()
             gearRadiationRes += (def.baseAntiStress * mult).roundToInt()
-            gearNoise += (def.baseNoiseReduce * mult).roundToInt()
         }
 
+        // Sex bonuses (applied strictly from chosen profile sex)
+        val maleAtqBonus = if (profile.gender == SurvivorGender.HOMBRE) 2 else 0
+        val maleVidBonus = if (profile.gender == SurvivorGender.HOMBRE) 1 else 0
+        val femaleResBonus = if (profile.gender == SurvivorGender.MUJER) 2 else 0
+
         val pet = profile.ownedPet
-        val maxHp = 105 + (role.baseVid + profile.statVid) * 16 + gearVid +
+        val maxHp = 105 + (role.baseVid + profile.statVid + maleVidBonus) * 18 + gearVid +
             (if (role == RoleId.BOMBERO) 35 else 0) +
             (if (role == RoleId.VIGILANTE) 20 else 0)
         val shotgunVigilanteBonus = if (role == RoleId.VIGILANTE && wDef.category.contains("Escopeta", true)) 8 else 0
-        val attack = weaponDmg + (role.baseAtq + profile.statAtq) * 4 + gearAtq + (pet?.bonusAtq ?: 0) + shotgunVigilanteBonus
-        val defense = 4 + (role.baseDef + profile.statDef) * 3 + gearDef + (pet?.bonusDef ?: 0) +
+        val attack = weaponDmg + (role.baseAtq + profile.statAtq + maleAtqBonus) * 5 + gearAtq + (pet?.bonusAtq ?: 0) + shotgunVigilanteBonus
+        val totalResPoints = role.baseDef + profile.statDef + femaleResBonus
+        val defense = 4 + totalResPoints * 4 + gearRes + (pet?.bonusDef ?: 0) +
             (if (role == RoleId.VIGILANTE) 6 else 0)
         val crit = (8 + (role.basePre + profile.statPre) * 4 + gearPre +
             if (role == RoleId.FRANCOTIRADOR) 12 else 0).coerceIn(5, 85)
-        val radiationResistance = gearRadiationRes + (pet?.bonusAntiStress ?: 0) +
+        // Fused Resistance: protects against physical damage, wounds, AND radiation!
+        val radiationResistance = totalResPoints * 3 + gearRadiationRes + (pet?.bonusAntiStress ?: 0) +
             (if (role == RoleId.QUIMICO) 15 else 0)
-        val noise = gearNoise + (if (role == RoleId.EXPLORADOR) 6 else 0)
-        return ComputedStats(maxHp, attack, defense, crit, radiationResistance, noise)
+        return ComputedStats(maxHp, attack, defense, crit, radiationResistance, 0)
     }
 
     fun awardXp(profile: PlayerProfileState, xpGain: Int): Pair<PlayerProfileState, Boolean> {
+        val intelMult = if (profile.gender == SurvivorGender.MUJER) 1.15f else 1.0f
+        val effectiveGain = (xpGain * intelMult).roundToInt()
         var lvl = profile.level
-        var xp = profile.xp + xpGain
+        var xp = profile.xp + effectiveGain
         var pts = profile.statPoints
         var leveled = false
         while (true) {
-            val req = 100 + (lvl - 1) * 65 + ((lvl - 1) * (lvl - 1)) * 2
+            val req = 100 + (lvl - 1) * 75 + ((lvl - 1) * (lvl - 1)) * 4
             if (xp < req) break
             xp -= req
             lvl += 1
@@ -81,9 +89,20 @@ object ProfileProgression {
         return profile.copy(level = lvl, xp = xp, statPoints = pts) to leveled
     }
 
+    fun currentInvested(profile: PlayerProfileState, key: StatKey): Int = when (key) {
+        StatKey.VID -> profile.statVid
+        StatKey.ATQ -> profile.statAtq
+        StatKey.DEF -> profile.statDef
+        StatKey.PRE -> profile.statPre
+        StatKey.VEL -> profile.statVel
+        StatKey.SUE -> profile.statSue
+    }
+
     fun spendStatPoint(profile: PlayerProfileState, key: StatKey): PlayerProfileState {
-        if (profile.statPoints <= 0) return profile
-        val base = profile.copy(statPoints = profile.statPoints - 1)
+        val invested = currentInvested(profile, key)
+        val cost = statUpgradeCost(invested)
+        if (profile.statPoints < cost) return profile
+        val base = profile.copy(statPoints = profile.statPoints - cost)
         return when (key) {
             StatKey.VID -> base.copy(statVid = base.statVid + 1)
             StatKey.ATQ -> base.copy(statAtq = base.statAtq + 1)
@@ -128,7 +147,12 @@ object ProfileProgression {
     fun equipWeapon(profile: PlayerProfileState, weaponId: String): Pair<PlayerProfileState, String> {
         val owned = profile.ownedWeapons.firstOrNull { it.weaponId == weaponId }
             ?: return profile to "No posees esa arma todavía. Sal a explorar."
-        return profile.copy(equippedWeaponId = owned.weaponId) to "Equipada: ${GameCatalog.weaponById(weaponId).name}"
+        val def = GameCatalog.weaponById(weaponId)
+        return if (def.isMelee) {
+            profile.copy(equippedSecondaryWeaponId = owned.weaponId) to "Secundaria equipada: ${def.name}"
+        } else {
+            profile.copy(equippedWeaponId = owned.weaponId) to "Principal equipada: ${def.name}"
+        }
     }
 
     fun upgradeWeapon(profile: PlayerProfileState, weaponId: String): Pair<PlayerProfileState, String> {
@@ -148,7 +172,9 @@ object ProfileProgression {
         val owned = profile.ownedWeapons.firstOrNull { it.weaponId == weaponId }
             ?: return profile to "No posees esa arma."
         if (profile.ownedWeapons.size <= 1) return profile to "No puedes reciclar tu única arma."
-        if (weaponId == profile.equippedWeaponId) return profile to "Desequipa el arma principal antes de reciclar."
+        if (weaponId == profile.equippedWeaponId || weaponId == profile.equippedSecondaryWeaponId) {
+            return profile to "Desequipa el arma antes de reciclar."
+        }
         var invested = 15
         for (lvl in 0 until owned.upgradeLevel) {
             invested += 26 + lvl * 22
@@ -291,6 +317,23 @@ object ProfileProgression {
     fun renamePet(profile: PlayerProfileState, name: String): PlayerProfileState {
         val pet = profile.ownedPet ?: return profile
         return profile.copy(ownedPet = pet.copy(customName = name.take(16).ifBlank { pet.species.defaultName }))
+    }
+
+    fun petFoodCostForNextLevel(pet: OwnedPet): Int = 1 + (pet.level / 2)
+
+    fun upgradePetWithFood(profile: PlayerProfileState, availableFood: Int): Triple<PlayerProfileState, Int, String> {
+        val pet = profile.ownedPet ?: return Triple(profile, 0, "Aún no tienes mascota.")
+        if (pet.level >= 10) return Triple(profile, 0, "${pet.customName} ya está al nivel máximo (10).")
+        val cost = petFoodCostForNextLevel(pet)
+        if (availableFood < cost) return Triple(profile, 0, "Necesitas $cost Alimento de Mascota (explora Tienda de Mascotas).")
+        val next = pet.copy(
+            level = pet.level + 1,
+            bonusAtq = pet.bonusAtq + 2,
+            bonusDef = pet.bonusDef + 2,
+            bonusAntiStress = pet.bonusAntiStress + 3,
+            bonusLoot = pet.bonusLoot + 2
+        )
+        return Triple(profile.copy(ownedPet = next), cost, "¡${next.customName} subió a nivel ${next.level} (-$cost Alimento)!")
     }
 
     fun upgradePet(profile: PlayerProfileState): Pair<PlayerProfileState, String> {
