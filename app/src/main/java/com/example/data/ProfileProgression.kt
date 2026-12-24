@@ -13,14 +13,97 @@ data class ComputedStats(
     val noiseReduce: Int
 )
 
+data class StatLevelDetail(
+    val currentLevel: Int,
+    val currentBonusLabel: String,
+    val nextLevelBonusLabel: String
+)
+
 object ProfileProgression {
 
     const val MAX_ITEM_UPGRADE = 8
 
-    fun weaponUpgradeCost(ow: OwnedWeapon): Int = 26 + ow.upgradeLevel * 22
-    fun armorUpgradeCost(oa: OwnedArmor): Int = if (oa.duplicates > 0) 0 else 20 + oa.upgradeLevel * 18
+    fun weaponUpgradeCost(ow: OwnedWeapon): Int = 22 + ow.upgradeLevel * 18
+    fun armorUpgradeCost(oa: OwnedArmor): Int = if (oa.duplicates > 0) 0 else 18 + oa.upgradeLevel * 16
 
     fun statUpgradeCost(currentInvested: Int): Int = 1 + (currentInvested / 3)
+
+    fun statLevelDetail(profile: PlayerProfileState, key: StatKey): StatLevelDetail {
+        val base = when (key) {
+            StatKey.VID -> profile.roleId.baseVid
+            StatKey.ATQ -> profile.roleId.baseAtq
+            StatKey.DEF -> profile.roleId.baseDef
+            StatKey.PRE -> profile.roleId.basePre
+            StatKey.VEL -> profile.roleId.baseVel
+            StatKey.SUE -> profile.roleId.baseSue
+        }
+        val inv = currentInvested(profile, key)
+        val lvl = base + inv
+        return when (key) {
+            StatKey.VID -> {
+                val curHp = lvl * 18
+                val nextHp = (lvl + 1) * 18
+                val curPct = (lvl * 12.5f).roundToInt()
+                val nextPct = ((lvl + 1) * 12.5f).roundToInt()
+                StatLevelDetail(
+                    currentLevel = lvl,
+                    currentBonusLabel = "Nv.$lvl: +$curHp HP máx (+$curPct% vida base)",
+                    nextLevelBonusLabel = "Sig. Nv.${lvl + 1}: +$nextHp HP (+18 HP · +12.5%)"
+                )
+            }
+            StatKey.ATQ -> {
+                val curAtq = lvl * 5
+                val nextAtq = (lvl + 1) * 5
+                val curPct = lvl * 10
+                val nextPct = (lvl + 1) * 10
+                StatLevelDetail(
+                    currentLevel = lvl,
+                    currentBonusLabel = "Nv.$lvl: +$curAtq Daño (+$curPct% potencia)",
+                    nextLevelBonusLabel = "Sig. Nv.${lvl + 1}: +$nextAtq Daño (+5 ATQ · +10%)"
+                )
+            }
+            StatKey.DEF -> {
+                val curDef = lvl * 4
+                val curRad = lvl * 3
+                val mitPct = (curDef / 2.2f).roundToInt().coerceAtMost(65)
+                val nextDef = (lvl + 1) * 4
+                val nextRad = (lvl + 1) * 3
+                val nextMitPct = (nextDef / 2.2f).roundToInt().coerceAtMost(65)
+                StatLevelDetail(
+                    currentLevel = lvl,
+                    currentBonusLabel = "Nv.$lvl: $curDef RES (-$mitPct% daño, -$curRad% radiación)",
+                    nextLevelBonusLabel = "Sig. Nv.${lvl + 1}: $nextDef RES (-$nextMitPct% daño, -$nextRad% rad)"
+                )
+            }
+            StatKey.PRE -> {
+                val curCrit = lvl * 4
+                val nextCrit = (lvl + 1) * 4
+                StatLevelDetail(
+                    currentLevel = lvl,
+                    currentBonusLabel = "Nv.$lvl: +$curCrit% Crítico (×1.75 daño)",
+                    nextLevelBonusLabel = "Sig. Nv.${lvl + 1}: +$nextCrit% Crítico (+4%)"
+                )
+            }
+            StatKey.VEL -> {
+                val curEva = lvl * 4
+                val nextEva = (lvl + 1) * 4
+                StatLevelDetail(
+                    currentLevel = lvl,
+                    currentBonusLabel = "Nv.$lvl: +$curEva% Evasión (menos mordidas)",
+                    nextLevelBonusLabel = "Sig. Nv.${lvl + 1}: +$nextEva% Evasión (+4%)"
+                )
+            }
+            StatKey.SUE -> {
+                val curS = lvl * 6
+                val nextS = (lvl + 1) * 6
+                StatLevelDetail(
+                    currentLevel = lvl,
+                    currentBonusLabel = "Nv.$lvl: +$curS% Rareza de botín y rescates",
+                    nextLevelBonusLabel = "Sig. Nv.${lvl + 1}: +$nextS% Rareza y suerte (+6%)"
+                )
+            }
+        }
+    }
 
     fun computeStats(profile: PlayerProfileState): ComputedStats {
         val role = profile.roleId
@@ -30,7 +113,7 @@ object ProfileProgression {
         val wMult = if (wOwned != null) {
             wOwned.rarity.powerMult * (1f + (wOwned.qualityStars - 1) * wOwned.rarity.starBonus)
         } else 1f
-        val weaponDmg = (wDef.baseDamage * wMult + (wOwned?.upgradeLevel ?: 0) * 8).roundToInt()
+        val weaponDmg = (wDef.baseDamage * wMult + (wOwned?.upgradeLevel ?: 0) * 7).roundToInt()
 
         var gearVid = 0
         var gearRes = 0
@@ -56,30 +139,33 @@ object ProfileProgression {
 
         val pet = profile.effectiveActivePet()
         val maxHp = 105 + (role.baseVid + profile.statVid + maleVidBonus) * 18 + gearVid +
-            (if (role == RoleId.BOMBERO) 35 else 0) +
+            (if (role == RoleId.BOMBERO) 40 else 0) +
             (if (role == RoleId.VIGILANTE) 20 else 0)
-        val shotgunVigilanteBonus = if (role == RoleId.VIGILANTE && wDef.category.contains("Escopeta", true)) 8 else 0
-        val attack = weaponDmg + (role.baseAtq + profile.statAtq + maleAtqBonus) * 5 + gearAtq + (pet?.bonusAtq ?: 0) + shotgunVigilanteBonus
+        val sniperFirearmBonus = if (role == RoleId.FRANCOTIRADOR && !wDef.isMelee) (weaponDmg * 0.25f).roundToInt() else 0
+        val policeFirearmBonus = if (role == RoleId.POLICIA && !wDef.isMelee) 8 else 0
+        val attack = weaponDmg + (role.baseAtq + profile.statAtq + maleAtqBonus) * 5 + gearAtq +
+            (pet?.bonusAtq ?: 0) + sniperFirearmBonus + policeFirearmBonus
         val totalResPoints = role.baseDef + profile.statDef + femaleResBonus
-        val defense = 4 + totalResPoints * 4 + gearRes + (pet?.bonusDef ?: 0) +
-            (if (role == RoleId.VIGILANTE) 6 else 0)
+        val baseDef = 4 + totalResPoints * 4 + gearRes + (pet?.bonusDef ?: 0)
+        val defense = if (role == RoleId.VIGILANTE) (baseDef * 1.25f).roundToInt() else baseDef
         val crit = (8 + (role.basePre + profile.statPre) * 4 + gearPre +
-            if (role == RoleId.FRANCOTIRADOR) 12 else 0).coerceIn(5, 85)
+            if (role == RoleId.FRANCOTIRADOR) 15 else 0).coerceIn(5, 85)
         // Fused Resistance: protects against physical damage, wounds, AND radiation!
         val radiationResistance = totalResPoints * 3 + gearRadiationRes + (pet?.bonusAntiStress ?: 0) +
-            (if (role == RoleId.QUIMICO) 15 else 0)
+            (if (role == RoleId.QUIMICO) 20 else 0)
         return ComputedStats(maxHp, attack, defense, crit, radiationResistance, 0)
     }
 
     fun awardXp(profile: PlayerProfileState, xpGain: Int): Pair<PlayerProfileState, Boolean> {
-        val intelMult = if (profile.gender == SurvivorGender.MUJER) 1.15f else 1.0f
+        val intelMult = (if (profile.gender == SurvivorGender.MUJER) 1.15f else 1.0f) +
+            (if (profile.roleId == RoleId.RADIO) 0.15f else 0f)
         val effectiveGain = (xpGain * intelMult).roundToInt()
         var lvl = profile.level
         var xp = profile.xp + effectiveGain
         var pts = profile.statPoints
         var leveled = false
         while (true) {
-            val req = 100 + (lvl - 1) * 75 + ((lvl - 1) * (lvl - 1)) * 4
+            val req = 100 + (lvl - 1) * 60 + ((lvl - 1) * (lvl - 1)) * 3
             if (xp < req) break
             xp -= req
             lvl += 1
@@ -177,7 +263,7 @@ object ProfileProgression {
         }
         var invested = 15
         for (lvl in 0 until owned.upgradeLevel) {
-            invested += 26 + lvl * 22
+            invested += 22 + lvl * 18
         }
         val refund = (invested * 0.75f).roundToInt()
         val nextWeapons = profile.ownedWeapons.filter { it.weaponId != weaponId }
@@ -250,7 +336,7 @@ object ProfileProgression {
         if (profile.equippedArmorIds.containsValue(armorId)) return profile to "Desequipa la armadura antes de reciclar."
         var invested = 12
         for (lvl in 0 until owned.upgradeLevel) {
-            invested += 20 + lvl * 18
+            invested += 18 + lvl * 16
         }
         val refund = (invested * 0.75f).roundToInt()
         val nextArmors = profile.ownedArmors.filter { it.itemId != armorId }

@@ -553,6 +553,29 @@ fun EquipmentScreen(
 
                         EquipTab.STATS -> {
                             item {
+                                val nextStartAmmo = 16 + (if (prof.roleId == RoleId.POLICIA) 4 else 0) + (prof.level / 2)
+                                CrtCard(borderColor = NixieAmber.copy(alpha = 0.7f)) {
+                                    Text(
+                                        "NIVEL DE PERSONAJE · Nv.${prof.level} → Nv.${prof.level + 1}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = NixieAmber,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        "Cada subida de nivel otorga +2 puntos de atributo libres y refuerza tu munición inicial ($nextStartAmmo Munición).",
+                                        color = ParchmentText,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Text(
+                                        "XP actual: ${prof.xp}/$xpReq · Faltan ${(xpReq - prof.xp).coerceAtLeast(0)} XP para Nv.${prof.level + 1}",
+                                        color = PhosphorMint,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+
+                            item {
                                 CrtCard(borderColor = if (prof.statPoints > 0) PhosphorMint else RadioCyan.copy(alpha = 0.6f)) {
                                     Text(
                                         "BONIFICACIONES DE PERFIL (${prof.gender.label.uppercase()})",
@@ -580,7 +603,8 @@ fun EquipmentScreen(
                                 }
                                 val inv = ProfileProgression.currentInvested(prof, key)
                                 val cost = ProfileProgression.statUpgradeCost(inv)
-                                val total = baseVal + inv
+                                val detail = ProfileProgression.statLevelDetail(prof, key)
+                                val total = detail.currentLevel
                                 val sColor = statColor(key)
                                 CrtCard(borderColor = sColor.copy(alpha = 0.55f)) {
                                     Row(
@@ -595,13 +619,13 @@ fun EquipmentScreen(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 Text(
-                                                    "${key.label} (${key.shortCode})",
+                                                    "${key.label} Nv.$total",
                                                     color = sColor,
                                                     fontWeight = FontWeight.Bold,
                                                     style = MaterialTheme.typography.titleSmall
                                                 )
                                                 Text(
-                                                    "$total (base $baseVal +$inv)",
+                                                    "base $baseVal +$inv",
                                                     color = ParchmentText,
                                                     fontFamily = FontFamily.Monospace,
                                                     fontWeight = FontWeight.Bold,
@@ -609,6 +633,17 @@ fun EquipmentScreen(
                                                 )
                                             }
                                             Text(key.desc, color = MutedAshText, style = MaterialTheme.typography.bodySmall)
+                                            Text(
+                                                detail.currentBonusLabel,
+                                                color = sColor,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Text(
+                                                detail.nextLevelBonusLabel,
+                                                color = PhosphorMint,
+                                                style = MaterialTheme.typography.labelSmall
+                                            )
                                         }
                                         Button(
                                             onClick = { onSpendStat(key) },

@@ -186,8 +186,8 @@ fun ConsoleGameScreen(
                             item { HudResourceChip(Icons.Default.Medication, "Antibiótico", "${run.antibiotics}", NeonCoral) }
                             item { HudResourceChip(Icons.Default.Science, "Yodo", "${run.iodineTablets}", NixieAmber) }
                             item { HudResourceChip(Icons.Default.Pets, "Alim. Masc.", "${run.petFood}", VhsViolet) }
-                            item { HudResourceChip(Icons.Default.GpsFixed, "Munición", "${run.ammo} MUN", NixieAmber) }
-                            item { HudResourceChip(Icons.Default.Build, "Chatarra", "${run.sharedScrap} CH", RadOchre) }
+                            item { HudResourceChip(Icons.Default.GpsFixed, "Munición", "${me?.ammo ?: run.ammo} Munición", NixieAmber) }
+                            item { HudResourceChip(Icons.Default.Build, "Chatarra", "${run.sharedScrap} Chatarra", RadOchre) }
                         }
 
                         VitalBar(
@@ -636,15 +636,17 @@ fun ConsoleGameScreen(
                                             }
 
                                             if (run.mainActionTaken) {
+                                                val hasOpenMyInvite = run.pendingRequests.any { !it.resolved && it.fromId == myId && it.kind == RequestKind.EXPEDICION_GRUPAL }
                                                 Button(
                                                     onClick = onEndTurn,
+                                                    enabled = !hasOpenMyInvite,
                                                     colors = ButtonDefaults.buttonColors(containerColor = NixieAmber, contentColor = PureInk),
                                                     shape = RoundedCornerShape(10.dp),
                                                     modifier = Modifier.fillMaxWidth().height(50.dp).testTag("end_turn_button")
                                                 ) {
                                                     Icon(Icons.Default.SkipNext, contentDescription = null)
                                                     Spacer(Modifier.width(6.dp))
-                                                    Text("TERMINAR TURNO", fontWeight = FontWeight.Bold, maxLines = 1)
+                                                    Text(if (hasOpenMyInvite) "ESPERANDO INVITACIÓN..." else "TERMINAR TURNO", fontWeight = FontWeight.Bold, maxLines = 1)
                                                 }
                                             }
                                             OutlinedButton(

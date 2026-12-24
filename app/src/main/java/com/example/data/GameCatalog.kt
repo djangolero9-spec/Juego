@@ -31,33 +31,32 @@ object GameCatalog {
     )
 
     val weapons: List<WeaponDef> = listOf(
-        // Starters & Nivel 1 (11)
-        WeaponDef("pistol_9mm", "Pistola 9mm", "Ligera", 19, 12, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1, theme = LootTheme.POLICIAL),
-        WeaponDef("revolver_38", "Revólver .38", "Ligera", 22, 14, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        WeaponDef("pistol_9mm", "Pistola 9mm", "Ligera", 19, 12, hitsCount = 1, ammoPerShot = 1, minZoneDanger = 1, theme = LootTheme.POLICIAL),
+        WeaponDef("revolver_38", "Revólver .38", "Ligera", 22, 14, hitsCount = 1, ammoPerShot = 1, minZoneDanger = 1, theme = LootTheme.CIVIL),
         WeaponDef("cuchillo_viejo", "Cuchillo Oxidado", "Cuerpo a Cuerpo", 18, 2, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1, theme = LootTheme.CIVIL),
         WeaponDef("bate_madera", "Bate de Madera", "Cuerpo a Cuerpo", 22, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1, theme = LootTheme.CIVIL),
         WeaponDef("hacha_vieja", "Hacha de Mano", "Cuerpo a Cuerpo", 27, 5, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1, theme = LootTheme.INDUSTRIAL),
         WeaponDef("llave_inglesa", "Llave Inglesa Pesada", "Cuerpo a Cuerpo", 24, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1, theme = LootTheme.INDUSTRIAL),
         WeaponDef("palanca_acero", "Palanca de Acero", "Cuerpo a Cuerpo", 26, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 1, theme = LootTheme.INDUSTRIAL),
-        WeaponDef("escopeta_recortada", "Escopeta Recortada", "Escopeta", 30, 22, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 1, theme = LootTheme.POLICIAL),
-        WeaponDef("escopeta_vieja", "Escopeta Dos Caños", "Escopeta", 31, 23, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 1, theme = LootTheme.CIVIL),
-        WeaponDef("rifle_viejo", "Rifle de Caza", "Precisión", 35, 20, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1, theme = LootTheme.SUPERVIVENCIA),
-        WeaponDef("pistola_sil", "Pistola Silenciada", "Sigilo", 22, 4, hitsCount = 1, ammoPerShot = 3, minZoneDanger = 1, theme = LootTheme.POLICIAL),
+        WeaponDef("escopeta_recortada", "Escopeta Recortada", "Escopeta", 30, 22, hitsCount = 2, ammoPerShot = 1, minZoneDanger = 1, theme = LootTheme.POLICIAL),
+        WeaponDef("escopeta_vieja", "Escopeta Dos Caños", "Escopeta", 31, 23, hitsCount = 2, ammoPerShot = 1, minZoneDanger = 1, theme = LootTheme.CIVIL),
+        WeaponDef("rifle_viejo", "Rifle de Caza", "Precisión", 35, 20, hitsCount = 1, ammoPerShot = 1, minZoneDanger = 1, theme = LootTheme.SUPERVIVENCIA),
+        WeaponDef("pistola_sil", "Pistola Silenciada", "Sigilo", 22, 4, hitsCount = 1, ammoPerShot = 1, minZoneDanger = 1, theme = LootTheme.POLICIAL),
         // Nivel 2..3 (7)
         WeaponDef("bate_clavos", "Bate con Clavos", "Cuerpo a Cuerpo", 36, 5, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 2, theme = LootTheme.INDUSTRIAL),
         WeaponDef("machete_industrial", "Machete Táctico", "Cuerpo a Cuerpo", 39, 4, hitsCount = 1, ammoPerShot = 0, isMelee = true, minZoneDanger = 2, theme = LootTheme.MILITAR),
         WeaponDef("ballesta_sil", "Ballesta de Caza", "Sigilo", 41, 3, hitsCount = 1, ammoPerShot = 1, minZoneDanger = 2, theme = LootTheme.SUPERVIVENCIA),
-        WeaponDef("carabina_22", "Carabina .22 Silenciada", "Sigilo", 38, 7, hitsCount = 2, ammoPerShot = 3, minZoneDanger = 2, theme = LootTheme.POLICIAL),
-        WeaponDef("pistola_bengalas", "Pistola de Bengalas", "Incendiaria", 43, 19, hitsCount = 2, ammoPerShot = 2, minZoneDanger = 3, theme = LootTheme.MEDICO),
-        WeaponDef("subfusil_mp84", "Subfusil MP-84", "Automática", 26, 18, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 3, theme = LootTheme.POLICIAL),
-        WeaponDef("escopeta_tactica", "Escopeta Táctica 86", "Escopeta", 47, 24, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 3, theme = LootTheme.MILITAR),
+        WeaponDef("carabina_22", "Carabina .22 Silenciada", "Sigilo", 38, 7, hitsCount = 2, ammoPerShot = 1, minZoneDanger = 2, theme = LootTheme.POLICIAL),
+        WeaponDef("pistola_bengalas", "Pistola de Bengalas", "Incendiaria", 43, 19, hitsCount = 2, ammoPerShot = 1, minZoneDanger = 3, theme = LootTheme.MEDICO),
+        WeaponDef("subfusil_mp84", "Subfusil MP-84", "Automática", 26, 18, hitsCount = 3, ammoPerShot = 1, minZoneDanger = 3, theme = LootTheme.POLICIAL),
+        WeaponDef("escopeta_tactica", "Escopeta Táctica 86", "Escopeta", 47, 24, hitsCount = 2, ammoPerShot = 1, minZoneDanger = 3, theme = LootTheme.MILITAR),
         // Nivel 4..5 (6)
-        WeaponDef("subfusil_uzi84", "Subfusil Micro-84", "Automática", 32, 20, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 4, theme = LootTheme.MILITAR),
-        WeaponDef("rifle_asalto", "Carabina Militar R-8", "Asalto", 46, 18, hitsCount = 2, ammoPerShot = 4, minZoneDanger = 4, theme = LootTheme.MILITAR),
-        WeaponDef("escopeta_combate", "Escopeta Automática S-12", "Escopeta", 54, 26, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 4, theme = LootTheme.MILITAR),
-        WeaponDef("rifle_m86", "Rifle Antimaterial M-86", "Precisión", 68, 25, hitsCount = 1, ammoPerShot = 4, minZoneDanger = 5, theme = LootTheme.MILITAR),
-        WeaponDef("lanzallamas_impro", "Soplete Presurizado", "Pesada", 58, 22, hitsCount = 3, ammoPerShot = 5, minZoneDanger = 5, theme = LootTheme.INDUSTRIAL),
-        WeaponDef("lanzagranadas", "Mortero de Chatarra", "Pesada", 66, 30, hitsCount = 3, ammoPerShot = 6, minZoneDanger = 5, theme = LootTheme.MILITAR)
+        WeaponDef("subfusil_uzi84", "Subfusil Micro-84", "Automática", 32, 20, hitsCount = 3, ammoPerShot = 1, minZoneDanger = 4, theme = LootTheme.MILITAR),
+        WeaponDef("rifle_asalto", "Carabina Militar R-8", "Asalto", 46, 18, hitsCount = 2, ammoPerShot = 1, minZoneDanger = 4, theme = LootTheme.MILITAR),
+        WeaponDef("escopeta_combate", "Escopeta Automática S-12", "Escopeta", 54, 26, hitsCount = 3, ammoPerShot = 1, minZoneDanger = 4, theme = LootTheme.MILITAR),
+        WeaponDef("rifle_m86", "Rifle Antimaterial M-86", "Precisión", 68, 25, hitsCount = 1, ammoPerShot = 1, minZoneDanger = 5, theme = LootTheme.MILITAR),
+        WeaponDef("lanzallamas_impro", "Soplete Presurizado", "Pesada", 58, 22, hitsCount = 3, ammoPerShot = 1, minZoneDanger = 5, theme = LootTheme.INDUSTRIAL),
+        WeaponDef("lanzagranadas", "Mortero de Chatarra", "Pesada", 66, 30, hitsCount = 3, ammoPerShot = 1, minZoneDanger = 5, theme = LootTheme.MILITAR)
     )
 
     val armors: List<ArmorDef> = listOf(
@@ -378,7 +377,8 @@ object GameCatalog {
             petBonusAtq = pet?.bonusAtq ?: 0,
             petBonusDef = pet?.bonusDef ?: 0,
             petBonusAntiStress = pet?.bonusAntiStress ?: 0,
-            petBonusLoot = pet?.bonusLoot ?: 0
+            petBonusLoot = pet?.bonusLoot ?: 0,
+            ammo = 16 + (if (profile.roleId == RoleId.POLICIA) 4 else 0) + (profile.level / 2)
         )
     }
 
@@ -493,7 +493,8 @@ object GameCatalog {
                 isMelee = w.isMelee,
                 secondaryWeaponName = sec.name,
                 secondaryWeaponRarity = rarity,
-                secondaryWeaponDamage = sec.baseDamage + upgradeLvl * 4
+                secondaryWeaponDamage = sec.baseDamage + upgradeLvl * 4,
+                ammo = 16 + (if (role == RoleId.POLICIA) 4 else 0) + (scaledLvl / 2)
             )
         }
     }

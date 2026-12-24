@@ -23,8 +23,8 @@ enum class RoleId(
 ) {
     MEDICO(
         "Médico de Urgencias", "MED", "pistol_9mm",
-        "Triage de Emergencia", "Cura +45 HP y reduce -15 Sv de radiación al grupo.", 4,
-        "+30% eficacia de botiquines y antibióticos.",
+        "Triage de Emergencia", "(-3 Munición) Abate 2 hostiles, cura +36 HP al equipo y cierra heridas leves.", 2,
+        "+35% eficacia de botiquines y antibióticos.",
         4, 2, 3, 3, 3, 3, 0xFF52F296L,
         "Botiquín abierto. Que nadie oculte una mordida.",
         "¡Adrenalina y vendajes, sigan en pie!",
@@ -32,8 +32,8 @@ enum class RoleId(
     ),
     FRANCOTIRADOR(
         "Francotirador", "FRA", "rifle_viejo",
-        "Tiro a la Cabeza", "Disparo perforante de triple daño que elimina varios infectados.", 3,
-        "+12% crítico en disparos nocturnos y expediciones.",
+        "Tiro Perforante", "(-3 Munición) Ráfaga precisa que abate 5 hostiles (prioriza especialistas) y ×2.5 daño a Jefe.", 2,
+        "+15% crítico y +25% daño con armas de fuego.",
         2, 5, 2, 5, 2, 2, 0xFF4EF0D0L,
         "Desde la ventana norte veo cómo se junta la horda.",
         "¡Uno, dos, tres... al suelo!",
@@ -41,17 +41,17 @@ enum class RoleId(
     ),
     MECANICO(
         "Mecánico Industrial", "MEC", "llave_inglesa",
-        "Refuerzo Exprés", "Repara +90 HP de barricada y abate infectados cercanos.", 4,
-        "-25% chatarra al reparar o mejorar salas.",
+        "Refuerzo y Metralla", "(-3 Munición) Abate 3 hostiles cercanos y repara +85 HP de barricada.", 2,
+        "-25% chatarra al mejorar salas/reparar y +15% aguante del portón.",
         4, 3, 4, 2, 2, 3, 0xFFFFB347L,
         "El portón fijo aún aguanta. Con suerte.",
-        "¡Soldadura de emergencia lista!",
+        "¡Soldadura y metralla en marcha!",
         "¡Se dobló la viga principal!"
     ),
     BOMBERO(
         "Bombero", "BOM", "hacha_vieja",
-        "Muro de Acero", "Empuja a la horda, reduce el próximo ataque 45% y golpea fuerte.", 4,
-        "+35 HP máximos y menor riesgo de mordida cuerpo a cuerpo.",
+        "Muro de Impacto", "(-3 Munición) Abate 3 hostiles, empuja a la horda +40m y activa cobertura (-50% daño).", 2,
+        "+40 HP máximos y -45% riesgo de mordida cuerpo a cuerpo.",
         6, 4, 5, 2, 2, 2, 0xFFFF5E7EL,
         "Nadie entra al refugio mientras yo siga aquí.",
         "¡Atrás! ¡Impacto total!",
@@ -59,26 +59,26 @@ enum class RoleId(
     ),
     POLICIA(
         "Oficial de Policía", "POL", "pistol_9mm",
-        "Fuego Disciplinado", "Ráfaga precisa que abate 2× objetivos y frena la horda.", 3,
-        "+25% daño contra asaltantes y mayor firmeza en combate.",
+        "Ráfaga Táctica", "(-3 Munición) Fuego coordinado que abate 4 hostiles priorizando Corredores.", 2,
+        "+25% daño contra saqueadores/militares y +4 Munición inicial.",
         3, 4, 3, 4, 4, 2, 0xFF6BC5FFL,
-        "Cuenten munición. Cada bala vale una vida.",
+        "Cuenten sus balas. Cada disparo cuenta.",
         "¡Fuego a discreción, perímetro limpio!",
         "¡Oficial caído en el pasillo!"
     ),
     EXPLORADOR(
         "Explorador Urbano", "EXP", "cuchillo_viejo",
-        "Bengala de Señuelo", "Distrae a los infectados (-35% daño recibido) y frena emboscadas.", 3,
-        "-30% riesgo de emboscada y +20% botín hallado.",
+        "Bengala Señuelo", "(-3 Munición) Abate 2 hostiles, frena 50% el avance enemigo esta ronda y protege al grupo.", 2,
+        "-35% riesgo de secuestro y +25% botín en expediciones.",
         3, 3, 2, 4, 4, 5, 0xFFB8FF59L,
         "Conozco tres atajos si toca correr.",
-        "¡Bengala fuera! ¡Dispárenles ahora!",
+        "¡Bengala fuera! ¡Frenaron el paso!",
         "¡Nos rodearon en el corredor!"
     ),
     COCINERO(
         "Cocinero de Campaña", "COC", "cuchillo_viejo",
-        "Ración Caliente", "Recupera +25 HP y reduce -10 Sv de radiación a todos.", 4,
-        "La comida y agua rinden un 30% más para el grupo.",
+        "Ración de Combate", "(-3 Munición) Abate 2 hostiles, cura +26 HP y recupera +12% Hambre/Sed al equipo.", 2,
+        "Comida y agua rinden +35% más y +1 ración con Huerto.",
         4, 3, 3, 2, 4, 4, 0xFFFFC966L,
         "Si sobrevivimos, reparto doble ración.",
         "¡Ánimo arriba, todavía respiramos!",
@@ -86,17 +86,17 @@ enum class RoleId(
     ),
     RADIO(
         "Técnico de Radio", "RAD", "pistola_sil",
-        "Pulso Estático", "Aturde a la horda, frena corredores y detecta peligros.", 3,
-        "+15% probabilidad de rescate exitoso y pistas extra.",
+        "Pulso Estático", "(-3 Munición) Abate 3 hostiles y aturde a la horda (0 avance esta ronda).", 2,
+        "+20% éxito en rescates y +15% XP en todas las acciones.",
         2, 2, 2, 4, 4, 5, 0xFF4EF0A8L,
         "Canal 86.0 activo. Escucho pasos bajo la lluvia.",
-        "¡Pulso PEM activado en la calle!",
+        "¡Pulso estático activado en la calle!",
         "¡Interferencia crítica en la antena!"
     ),
     ATLETA(
         "Atleta / Corredor", "ATL", "bate_madera",
-        "Asalto Relámpago", "Ataque triple cuerpo a cuerpo sin gastar munición.", 3,
-        "+25% evasión en combate nocturno y menor cansancio.",
+        "Asalto Relámpago", "(-3 Munición) Descarga veloz que abate 4 hostiles y reduce daño cuerpo a cuerpo.", 2,
+        "+25% evasión contra mordidas y -30% fatiga en expediciones.",
         4, 4, 2, 3, 6, 3, 0xFFFF884DL,
         "Piernas listas. Ningún caminante me alcanza.",
         "¡Paso veloz! ¡Uno tras otro!",
@@ -104,8 +104,8 @@ enum class RoleId(
     ),
     SAQUEADOR(
         "Saqueador", "SAQ", "escopeta_vieja",
-        "Bomba de Chatarra", "Explosión que destroza una gran parte de la horda (+ruido).", 4,
-        "+30% chatarra hallada y mejor botín al salir solo.",
+        "Cartucho de Chatarra", "(-3 Munición) Explosión que abate 5 hostiles y recupera +8 Chatarra.", 2,
+        "+35% chatarra hallada y mejor rareza de botín al salir solo.",
         3, 5, 2, 3, 3, 5, 0xFFE8C547L,
         "Si sobrevivo, me quedo con el mejor equipo.",
         "¡Sorpresa explosiva, perros!",
@@ -113,8 +113,8 @@ enum class RoleId(
     ),
     QUIMICO(
         "Químico Clínico", "QUI", "revolver_38",
-        "Suero Estabilizador", "Neutraliza toxinas, frena infecciones leves y cura +35 HP al grupo.", 4,
-        "+35% potencia médica y alta resistencia a lluvia ácida o esporas.",
+        "Suero Aerosol", "(-3 Munición) Abate 2 hostiles, cura +30 HP, limpia -15 Sv y neutraliza infección leve.", 2,
+        "+35% potencia médica y -35% radiación recibida.",
         3, 2, 3, 4, 3, 4, 0xFF7BFFB2L,
         "Esta cepa muta más rápido de lo que decían en la radio.",
         "¡Ampolla rota, respiren hondo y sigan disparando!",
@@ -122,8 +122,8 @@ enum class RoleId(
     ),
     VIGILANTE(
         "Vigilante Nocturno", "VIG", "escopeta_recortada",
-        "Ráfaga de Barrido", "Barrido pesado en la brecha que frena a los corredores y repara +35 barricada.", 3,
-        "+25% aguante en defensa nocturna y menor pérdida de barricada.",
+        "Fuego de Contención", "(-3 Munición) Abate 4 hostiles, repara +40 Barricada y activa cobertura.", 2,
+        "+25% Resistencia y -25% daño a la barricada de noche.",
         4, 4, 5, 3, 3, 2, 0xFF8CA8FFL,
         "Las llaves del perímetro siguen en mi cinturón. Nadie pasa.",
         "¡Línea despejada en el portón, no cedan un metro!",
@@ -611,7 +611,8 @@ data class SurvivorState(
     val isGuarding: Boolean = false,
     val trustScore: Int = 80,
     val turnActionDone: Boolean = false,
-    val kidnappedNight: Int = 0
+    val kidnappedNight: Int = 0,
+    val ammo: Int = 18
 )
 
 @JsonClass(generateAdapter = true)
@@ -622,9 +623,9 @@ data class NightCombatState(
     val runnersRemaining: Int = 0,
     val shamblersRemaining: Int = 0,
     val specialistsRemaining: Int = 0,
-    val runnersDistance: Int = 300,
-    val specialistsDistance: Int = 300,
-    val shamblersDistance: Int = 300,
+    val runnersDistance: Int = 120,
+    val specialistsDistance: Int = 120,
+    val shamblersDistance: Int = 120,
     val breachPressure: Int = 0,
     val hordeSector: String = "Calle Superior",
     val hordeDmgPerStrike: Int = 8,
@@ -636,7 +637,9 @@ data class NightCombatState(
     val roundNumber: Int = 1,
     val killsThisNight: Int = 0,
     val bitesThisNight: Int = 0,
-    val distanceMeters: Int = 300
+    val distanceMeters: Int = 120,
+    val freezeAdvanceRounds: Int = 0,
+    val slowAdvancePct: Int = 0
 ) {
     fun closestEnemyDistance(): Int {
         val list = buildList {
@@ -661,16 +664,18 @@ data class ExpeditionCombatState(
     val runnersRemaining: Int = 0,
     val shamblersRemaining: Int = 0,
     val specialistsRemaining: Int = 0,
-    val runnersDistance: Int = 240,
-    val specialistsDistance: Int = 240,
-    val shamblersDistance: Int = 240,
+    val runnersDistance: Int = 120,
+    val specialistsDistance: Int = 120,
+    val shamblersDistance: Int = 120,
     val specialistLabel: String = "Irradiados",
-    val distanceMeters: Int = 240,
+    val distanceMeters: Int = 120,
     val roundNumber: Int = 1,
     val turnInTeamIndex: Int = 0,
     val killsThisExp: Int = 0,
     val ammoSpent: Int = 0,
-    val radiationGained: Int = 0
+    val radiationGained: Int = 0,
+    val freezeAdvanceRounds: Int = 0,
+    val slowAdvancePct: Int = 0
 ) {
     fun closestEnemyDistance(): Int {
         val list = buildList {
@@ -768,5 +773,6 @@ data class LanJoinPayload(
     val petBonusAtq: Int = 0,
     val petBonusDef: Int = 0,
     val petBonusAntiStress: Int = 0,
-    val petBonusLoot: Int = 0
+    val petBonusLoot: Int = 0,
+    val ammo: Int = 18
 )

@@ -149,10 +149,10 @@ internal object LocalEventCores {
             "Gran jugada colectiva en plena cuarentena."
         ),
         outcomes = listOf(
-            MonopolyOutcome("gb1", "Repartir víveres", "Todos recuperan salud y suman comida y agua.", food = 3, water = 3, hp = 10, affinity = 6, xp = 12),
-            MonopolyOutcome("gb2", "Reforzar el portón", "Todo el grupo asegura acero para la barricada.", barricade = 28, scrap = 14, hp = 6, affinity = 5, xp = 12),
-            MonopolyOutcome("gb3", "Distribuir medicina", "Todos bajan radiación y guardan yodo.", iodine = 2, radSv = -12, hp = 8, affinity = 6, xp = 14),
-            MonopolyOutcome("gb4", "Compartir equipo", "Munición, chatarra y un botiquín para la reserva común.", ammo = 10, scrap = 12, med = 1, affinity = 6, xp = 14),
+            MonopolyOutcome("gb1", "Repartir víveres", "Todos recuperan salud y suman comida y agua.", food = 3, water = 3, hp = 12, affinity = 6, xp = 12),
+            MonopolyOutcome("gb2", "Reforzar el portón", "Todo el grupo asegura acero para la barricada.", barricade = 28, scrap = 16, hp = 8, affinity = 5, xp = 12),
+            MonopolyOutcome("gb3", "Distribuir medicina", "Todos bajan radiación y guardan yodo.", iodine = 2, radSv = -12, hp = 10, affinity = 6, xp = 14),
+            MonopolyOutcome("gb4", "Compartir equipo", "Cada sobreviviente recibe +4 Munición, +14 Chatarra al taller y +1 Botiquín.", ammo = 4, scrap = 14, med = 1, affinity = 6, xp = 14),
             MonopolyOutcome("gb5", "Descanso grupal", "Noche serena: todos curan rasguños y ganan afinidad.", hp = 18, radSv = -8, petFood = 1, affinity = 10, xp = 12)
         ),
         buttonLabel = "Compartir con el grupo"
@@ -179,10 +179,10 @@ internal object LocalEventCores {
             "Habrá que recuperarlo en la próxima expedición."
         ),
         outcomes = listOf(
-            MonopolyOutcome("gm1", "Sellar las rejillas", "Todos absorben algo de radiación y daño leve.", hp = -5, radSv = 14, affinity = -3, xp = 6),
+            MonopolyOutcome("gm1", "Sellar las rejillas", "Todos absorben algo de radiación y daño leve.", hp = -6, radSv = 14, affinity = -3, xp = 6),
             MonopolyOutcome("gm2", "Descartar latas malas", "Se pierden víveres comunes y baja la afinidad.", food = -2, water = -2, affinity = -5, xp = 6),
             MonopolyOutcome("gm3", "Revisar el portón", "La barricada pierde resistencia y todos sienten el golpe.", barricade = -22, hp = -6, affinity = -2, xp = 6),
-            MonopolyOutcome("gm4", "Limpiar munición", "Se pierde munición y chatarra de la reserva común.", ammo = -6, scrap = -10, affinity = -3, xp = 6),
+            MonopolyOutcome("gm4", "Limpiar munición", "Cada sobreviviente pierde 2 balas por humedad y se pierde chatarra.", ammo = -2, scrap = -10, affinity = -3, xp = 6),
             MonopolyOutcome("gm5", "Bajar la tensión", "El agotamiento afecta a todos y enfría al grupo.", hp = -8, radSv = 6, affinity = -8, xp = 6)
         ),
         buttonLabel = "Resistir juntos"

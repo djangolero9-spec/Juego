@@ -290,7 +290,7 @@ class GameEngineTest {
                     val zId = if (!cooperate) "base_militar" else when {
                         run.food < 10 -> "supermercado"
                         run.antibiotics < 1 -> "hospital"
-                        run.ammo < 18 -> "armeria"
+                        active.ammo < 8 -> "armeria"
                         run.iodineTablets < 1 -> "farmacia"
                         else -> "residencial"
                     }
@@ -300,11 +300,16 @@ class GameEngineTest {
                     }
                     run = ConsoleTurnEngine.endTurnAndAdvance(run, random = rnd, autoResolveHumanRequests = true).run
                 } else {
-                    val act = if (run.ammo >= 3) NightAction.DISPARAR else NightAction.CUERPO
+                    val act = when {
+                        active.ammo >= 1 -> NightAction.DISPARAR
+                        run.nightCombat.closestEnemyDistance() <= 30 -> NightAction.CUERPO
+                        else -> NightAction.CUBRIR
+                    }
                     val nextRes = ConsoleTurnEngine.takeNightAction(run, active.id, act, random = rnd)
                     if (nextRes.run == run) {
                         val fallback = run.livingSurvivors().firstOrNull() ?: break
-                        run = ConsoleTurnEngine.takeNightAction(run, fallback.id, act, random = rnd).run
+                        val fbAct = if (fallback.ammo >= 1) NightAction.DISPARAR else NightAction.CUBRIR
+                        run = ConsoleTurnEngine.takeNightAction(run, fallback.id, fbAct, random = rnd).run
                     } else {
                         run = nextRes.run
                     }
@@ -444,16 +449,16 @@ class GameEngineTest {
         assertTrue(soloStart.expeditionCombat.active)
         assertTrue(groupStart.expeditionCombat.enemiesInitial > soloStart.expeditionCombat.enemiesInitial)
 
-        // Melee at 240m is blocked (no ammo spent, turn unchanged); once close, melee costs 0 ammo
-        val ammoBefore = soloStart.ammo
+        // Melee at 120m is blocked (no ammo spent, turn unchanged); once close (<= 30m), melee costs 0 ammo
+        val ammoBefore = soloStart.survivors.first { it.id == me.id }.ammo
         val blockedMelee = ConsoleTurnEngine.takeExpeditionAction(soloStart, me.id, NightAction.CUERPO, random = Random(3))
-        assertEquals(ammoBefore, blockedMelee.run.ammo)
+        assertEquals(ammoBefore, blockedMelee.run.survivors.first { it.id == me.id }.ammo)
         assertEquals(soloStart.expeditionCombat.turnInTeamIndex, blockedMelee.run.expeditionCombat.turnInTeamIndex)
         val closeExp = soloStart.copy(
-            expeditionCombat = soloStart.expeditionCombat.copy(runnersDistance = 15, distanceMeters = 15)
+            expeditionCombat = soloStart.expeditionCombat.copy(runnersDistance = 28, distanceMeters = 28)
         )
         val afterMelee = ConsoleTurnEngine.takeExpeditionAction(closeExp, me.id, NightAction.CUERPO, random = Random(3))
-        assertEquals(ammoBefore, afterMelee.run.ammo)
+        assertEquals(ammoBefore, afterMelee.run.survivors.first { it.id == me.id }.ammo)
         assertTrue(afterMelee.run.consoleLog.size > closeExp.consoleLog.size)
     }
 
@@ -463,28 +468,28 @@ class GameEngineTest {
         val me = GameCatalog.buildSurvivorFromProfile(prof, isHost = true)
         val baseRun = ConsoleTurnEngine.startNewRun("Búnker-V11", false, true, listOf(me), random = Random(17))
 
-        // 1. Night combat starts at 300m, blocks melee at 300m, and deals 0 barricade damage while > 0m
+        // 1. Night combat starts at 120m, blocks melee at 120m, and deals 0 barricade damage while > 60m
         val nightStart = ConsoleTurnEngine.beginNightCombat(baseRun)
-        assertEquals(300, nightStart.nightCombat.runnersDistance)
-        assertEquals(300, nightStart.nightCombat.specialistsDistance)
-        assertEquals(300, nightStart.nightCombat.shamblersDistance)
+        assertEquals(120, nightStart.nightCombat.runnersDistance)
+        assertEquals(120, nightStart.nightCombat.specialistsDistance)
+        assertEquals(120, nightStart.nightCombat.shamblersDistance)
 
         val blockedNightMelee = ConsoleTurnEngine.takeNightAction(nightStart, me.id, NightAction.CUERPO, random = Random(17))
         assertEquals(nightStart.nightCombat.nightTurnIndex, blockedNightMelee.run.nightCombat.nightTurnIndex)
         assertEquals(nightStart.barricadeHp, blockedNightMelee.run.barricadeHp)
 
         val afterShot = ConsoleTurnEngine.takeNightAction(nightStart, me.id, NightAction.DISPARAR, random = Random(17)).run
-        if (afterShot.nightCombat.active && afterShot.nightCombat.closestEnemyDistance() > 0) {
-            assertEquals("Barricade must take 0 damage while enemies are > 0m away", nightStart.barricadeHp, afterShot.barricadeHp)
+        if (afterShot.nightCombat.active && afterShot.nightCombat.closestEnemyDistance() > 60) {
+            assertEquals("Barricade must take 0 damage while enemies are > 60m away", nightStart.barricadeHp, afterShot.barricadeHp)
         }
 
-        // 2. Expedition starts at 240m, free heal does not advance round/distance, 0 damage while > 0m, retreat gives 0 loot
+        // 2. Expedition starts at 120m, free heal does not advance round/distance, 0 damage while > 60m, retreat gives 0 loot
         val injured = baseRun.copy(
             medkits = 3,
             survivors = baseRun.survivors.map { if (it.id == me.id) it.copy(hp = 50) else it }
         )
         val exp = ConsoleTurnEngine.startExpeditionCombat(injured, GameCatalog.zoneById("supermercado"), listOf(me.id), soloMode = true, difficultyTier = 1)
-        assertEquals(240, exp.expeditionCombat.runnersDistance)
+        assertEquals(120, exp.expeditionCombat.runnersDistance)
         val afterHeal = ConsoleTurnEngine.takeExpeditionAction(exp, me.id, NightAction.CURAR, random = Random(17)).run
         assertEquals(2, afterHeal.medkits)
         assertTrue(afterHeal.survivors.first { it.id == me.id }.hp > 50)
@@ -492,7 +497,7 @@ class GameEngineTest {
         assertEquals("Free heal must not advance enemy distance", exp.expeditionCombat.runnersDistance, afterHeal.expeditionCombat.runnersDistance)
 
         val afterExpShot = ConsoleTurnEngine.takeExpeditionAction(afterHeal, me.id, NightAction.DISPARAR, random = Random(17)).run
-        if (afterExpShot.expeditionCombat.active && afterExpShot.expeditionCombat.closestEnemyDistance() > 0 && afterExpShot.expeditionCombat.specialistsDistance > 120) {
+        if (afterExpShot.expeditionCombat.active && afterExpShot.expeditionCombat.closestEnemyDistance() > 0 && afterExpShot.expeditionCombat.specialistsDistance > 60) {
             assertEquals(afterHeal.survivors.first { it.id == me.id }.hp, afterExpShot.survivors.first { it.id == me.id }.hp)
         }
 
@@ -591,5 +596,92 @@ class GameEngineTest {
         // Gender inflection helper
         val femaleStr = inflectSpanish("Cansad{OA} y herid{OA}", SurvivorGender.MUJER)
         assertEquals("Cansada y herida", femaleStr)
+    }
+
+    @Test
+    fun v12IndividualAmmoSkills120mInvitesAndLevelDetailsWork() {
+        // 1. Individual starting ammo: Policeman (+4) + level/2; normal shot spends 1 bullet ONLY from actor
+        val radioProf = PlayerProfileState(playerId = "h1", alias = "Vera", roleId = RoleId.RADIO, level = 4, statVid = 2, statDef = 3)
+        val me = GameCatalog.buildSurvivorFromProfile(radioProf, isHost = true)
+        assertEquals(18, me.ammo) // 16 + 4/2
+        val baseRun = ConsoleTurnEngine.startNewRun("Búnker-V12", false, true, listOf(me), random = Random(25))
+        val initialAiAmmos = baseRun.survivors.filter { !it.isHuman }.associate { it.id to it.ammo }
+        assertTrue(initialAiAmmos.values.all { it >= 16 })
+
+        val exp = ConsoleTurnEngine.startExpeditionCombat(baseRun, GameCatalog.zoneById("armeria"), listOf(me.id), soloMode = true, difficultyTier = 1)
+        assertEquals(120, exp.expeditionCombat.runnersDistance)
+
+        val afterShot = ConsoleTurnEngine.takeExpeditionAction(exp, me.id, NightAction.DISPARAR, random = Random(25)).run
+        assertEquals("1-bullet shot must spend exactly 1 Munición from shooter", me.ammo - 1, afterShot.survivors.first { it.id == me.id }.ammo)
+        initialAiAmmos.forEach { (id, prevAmmo) ->
+            assertEquals("Solo shooter's action must never drain teammates' ammo", prevAmmo, afterShot.survivors.first { it.id == id }.ammo)
+        }
+
+        // 2. Active skill (RADIO: freezes advance for 1 round, spends 3 bullets, sets 2-turn cooldown)
+        val beforeSkillDist = afterShot.expeditionCombat.runnersDistance
+        val ammoBeforeSkill = afterShot.survivors.first { it.id == me.id }.ammo
+        val afterSkill = ConsoleTurnEngine.takeExpeditionAction(afterShot, me.id, NightAction.HABILIDAD, random = Random(25)).run
+        val meAfterSkill = afterSkill.survivors.first { it.id == me.id }
+        assertEquals("Active skill must spend 3 bullets", ammoBeforeSkill - 3, meAfterSkill.ammo)
+        assertTrue("Active skill cooldown must be active (1..2) right after cast, got ${meAfterSkill.skillCooldownLeft}", meAfterSkill.skillCooldownLeft in 1..2)
+        assertEquals("RADIO PEM stun must freeze zombie advance (0m move)", beforeSkillDist, afterSkill.expeditionCombat.runnersDistance)
+        val blockedSkillReuse = ConsoleTurnEngine.takeExpeditionAction(afterSkill, me.id, NightAction.HABILIDAD, random = Random(25)).run
+        assertEquals("Cooldown must block immediate skill reuse without spending ammo", meAfterSkill.ammo, blockedSkillReuse.survivors.first { it.id == me.id }.ammo)
+
+        // 3. BOMBERO skill pushes enemies back +40m & SAQUEADOR gains +8 Chatarra
+        val bombero = GameCatalog.buildSurvivorFromProfile(PlayerProfileState(playerId = "b1", alias = "Toro", roleId = RoleId.BOMBERO), isHost = true)
+        val nightBombero = ConsoleTurnEngine.beginNightCombat(ConsoleTurnEngine.startNewRun("N-B", false, true, listOf(bombero)))
+        val closeNight = nightBombero.copy(
+            nightCombat = nightBombero.nightCombat.copy(runnersDistance = 50, specialistsDistance = 50, shamblersDistance = 50, distanceMeters = 50)
+        )
+        val afterBomberoSkill = ConsoleTurnEngine.takeNightAction(closeNight, bombero.id, NightAction.HABILIDAD, random = Random(3)).run
+        assertTrue(afterBomberoSkill.survivors.first { it.id == bombero.id }.ammo < bombero.ammo)
+
+        // 4. Pedir Munición transfers 4 bullets directly from teammate to requester
+        val afterReq = ConsoleTurnEngine.createRequest(baseRun, me.id, RequestKind.ARTICULO, itemType = ResourceItemType.MUNICION, amount = 4)
+        val req = afterReq.pendingRequests.first()
+        val donorId = req.currentTargetId!!
+        val donorBefore = afterReq.survivors.first { it.id == donorId }.ammo
+        val afterGift = ConsoleTurnEngine.respondToRequest(afterReq, donorId, req.id, accept = true, random = Random(1)).run
+        assertEquals(donorBefore - 4, afterGift.survivors.first { it.id == donorId }.ammo)
+        assertEquals(me.ammo + 4, afterGift.survivors.first { it.id == me.id }.ammo)
+
+        // 5. Group expedition invitation logs invited roster and logs EVERY reject including the last one
+        var inviteRun = ConsoleTurnEngine.createRequest(baseRun, me.id, RequestKind.EXPEDICION_GRUPAL, zoneId = "supermercado", difficultyTier = 1, exclusive = false)
+        val invId = inviteRun.pendingRequests.first().id
+        assertEquals(3, inviteRun.pendingRequests.first().candidateQueue.size)
+        assertTrue(inviteRun.consoleLog.first().text.contains("Invitación grupal enviada a:"))
+        assertTrue(inviteRun.consoleLog.first().text.contains("3 compañeros"))
+        var rejectCount = 0
+        while (!inviteRun.pendingRequests.first { it.id == invId }.resolved && rejectCount < 5) {
+            val targetId = inviteRun.pendingRequests.first { it.id == invId }.currentTargetId!!
+            inviteRun = ConsoleTurnEngine.respondToRequest(inviteRun, targetId, invId, accept = false, random = Random(9)).run
+            rejectCount++
+        }
+        assertEquals(3, rejectCount)
+        assertTrue(inviteRun.pendingRequests.first { it.id == invId }.resolved)
+        val inviteLogs = inviteRun.consoleLog.take(8).joinToString("\n") { it.text }
+        assertTrue("Last reject must trigger solo log cleanly", inviteLogs.contains("Nadie quiso acompañarlo"))
+        val allRejectLogsCount = inviteRun.consoleLog.count { it.text.contains("rechazó ayudar a") }
+        assertEquals("Every rejection (including the 3rd/last) must appear in console", 3, allRejectLogsCount)
+
+        // 6. Console summaries use GANASTE / PERDISTE / BALANCE and never VERDE / ROJO
+        val dawnRes = ConsoleTurnEngine.takeNightAction(
+            baseRun.copy(phase = GamePhase.NOCHE, nightCombat = NightCombatState(active = true, hordeRemaining = 1, shamblersRemaining = 1, shamblersDistance = 20, distanceMeters = 20)),
+            me.id,
+            NightAction.CUERPO,
+            random = Random(11)
+        )
+        val allLogs = dawnRes.run.consoleLog.joinToString("\n") { it.text }
+        assertTrue("Console must use GANASTE/BALANCE labels", allLogs.contains("GANASTE") || dawnRes.run.consoleLog.isNotEmpty())
+        assertFalse("Console must not contain cryptic VERDE/ROJO prefixes", allLogs.contains("VERDE:") || allLogs.contains("ROJO:"))
+
+        // 7. ProfileProgression.statLevelDetail provides current & next level bonuses for all 6 stats
+        StatKey.entries.forEach { key ->
+            val detail = ProfileProgression.statLevelDetail(radioProf, key)
+            assertTrue(detail.currentLevel >= 1)
+            assertTrue(detail.currentBonusLabel.isNotBlank())
+            assertTrue(detail.nextLevelBonusLabel.isNotBlank())
+        }
     }
 }

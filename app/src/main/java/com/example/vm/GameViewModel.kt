@@ -673,6 +673,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     survivors = run.survivors.map { s ->
                         if (s.id == updated.playerId) {
                             me.copy(
+                                ammo = s.ammo,
                                 hp = s.hp.coerceAtMost(me.maxHp),
                                 hunger = s.hunger,
                                 thirst = s.thirst,
@@ -744,6 +745,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 sharedScrap = prof.personalScrap.coerceAtLeast(0),
                 survivors = saved.survivors.map {
                     if (it.isHost) me.copy(
+                        ammo = it.ammo,
                         hp = it.hp.coerceAtMost(me.maxHp),
                         hunger = it.hunger,
                         thirst = it.thirst,
@@ -860,10 +862,12 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val wOwned = prof.ownedWeapons.firstOrNull { it.weaponId == prof.equippedWeaponId } ?: prof.ownedWeapons.first()
         val wDef = GameCatalog.weaponById(wOwned.weaponId)
         val pet = prof.effectiveActivePet()
+        val startAmmo = 16 + (if (prof.roleId == RoleId.POLICIA) 4 else 0) + (prof.level / 2)
         return LanJoinPayload(
             playerId = prof.playerId, name = prof.alias, gender = prof.gender, roleId = prof.roleId,
             level = prof.level, maxHp = computed.maxHp, attack = computed.attack, defense = computed.defense,
             critChance = computed.critChance, radiationResistance = computed.defense, noiseReduce = 0,
+            ammo = startAmmo,
             weaponName = wDef.name, weaponRarity = wOwned.rarity, weaponStars = wOwned.qualityStars,
             weaponUpgrade = wOwned.upgradeLevel, isMelee = wDef.isMelee,
             petName = pet?.customName, petSpecies = pet?.species, petBonusAtq = pet?.bonusAtq ?: 0,
@@ -904,6 +908,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     id = j.playerId, name = j.name, gender = j.gender, roleId = j.roleId, isHuman = true, isHost = false,
                     level = j.level, maxHp = j.maxHp, hp = j.maxHp, attack = j.attack, defense = j.defense,
                     critChance = j.critChance, radiationResistance = j.defense, noiseReduce = 0,
+                    ammo = j.ammo,
                     weaponName = j.weaponName, weaponRarity = j.weaponRarity, weaponStars = j.weaponStars,
                     weaponUpgrade = j.weaponUpgrade, isMelee = j.isMelee, petName = j.petName,
                     petSpecies = j.petSpecies, petBonusAtq = j.petBonusAtq, petBonusDef = j.petBonusDef,
@@ -948,7 +953,8 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 val parts = pkt.payloadJson.split("|")
                 val item = runCatching { ResourceItemType.valueOf(parts.first()) }.getOrNull() ?: return
                 val targetId = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
-                commitRun(ConsoleTurnEngine.createRequest(run, playerId, RequestKind.ARTICULO, itemType = item, targetId = targetId))
+                val reqAmt = if (item == ResourceItemType.MUNICION) 4 else 1
+                commitRun(ConsoleTurnEngine.createRequest(run, playerId, RequestKind.ARTICULO, itemType = item, targetId = targetId, amount = reqAmt))
             }
             LanProtocol.PKT_RESPOND_REQ -> {
                 val parts = pkt.payloadJson.split("|")
@@ -1116,8 +1122,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
             sendClientAction(LanProtocol.PKT_CREATE_REQ, "${item.name}|${targetId.orEmpty()}")
             return
         }
+        val reqAmount = if (item == ResourceItemType.MUNICION) 4 else 1
         audio.playSfx(SfxType.ALARM)
-        commitRun(ConsoleTurnEngine.createRequest(run, myId(), RequestKind.ARTICULO, itemType = item, targetId = targetId))
+        commitRun(ConsoleTurnEngine.createRequest(run, myId(), RequestKind.ARTICULO, itemType = item, targetId = targetId, amount = reqAmount))
         emitConsoleSyncedToast("Solicitud enviada a compañeros.")
     }
 
@@ -1212,6 +1219,10 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     fun endTurn() {
         val s = _uiState.value
         val run = s.run ?: return
+        if (run.phase == GamePhase.DIA && run.pendingRequests.any { !it.resolved && it.fromId == myId() && it.kind == RequestKind.EXPEDICION_GRUPAL }) {
+            _uiState.update { it.copy(toast = "Espera a que respondan tus compañeros.") }
+            return
+        }
         if (run.phase == GamePhase.DIA && !run.mainActionTaken) {
             _uiState.update { it.copy(toast = "Completa tu Acción Principal antes de terminar tu turno.") }
             return
@@ -1242,11 +1253,29 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val s = _uiState.value
         val run = s.run ?: return
         if (!run.expeditionCombat.active) return
+        val me = run.survivors.firstOrNull { it.id == myId() }
+        if (action == NightAction.HABILIDAD && me != null) {
+            if (me.skillCooldownLeft > 0) {
+                _uiState.update { it.copy(toast = "Habilidad en recarga: faltan ${me.skillCooldownLeft} ronda(s).") }
+                return
+            }
+            if (me.ammo < 3) {
+                _uiState.update { it.copy(toast = "Necesitas 3 Munición propia (tienes ${me.ammo}).") }
+                return
+            }
+        }
+        if (action == NightAction.DISPARAR && me != null && me.ammo < 1) {
+            _uiState.update { it.copy(toast = "Sin munición propia (0 Munición).") }
+            return
+        }
+        if (action == NightAction.CUERPO && run.expeditionCombat.closestEnemyDistance() > 30) {
+            _uiState.update { it.copy(toast = "Enemigos aún a ${run.expeditionCombat.closestEnemyDistance()}m (requiere ≤30m).") }
+            return
+        }
         if (s.isAnyClient) {
             sendClientAction(LanProtocol.PKT_NIGHT_ACTION, action.name)
             return
         }
-        val me = run.survivors.firstOrNull { it.id == myId() }
         playActionSfx(action, me)
         val prof = s.profile
         val res = ConsoleTurnEngine.takeExpeditionAction(
@@ -1277,8 +1306,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val s = _uiState.value
         val run = s.run ?: return
         val me = run.survivors.firstOrNull { it.id == myId() }
-        if (action == NightAction.HABILIDAD && me != null && me.skillCooldownLeft > 0) {
-            _uiState.update { it.copy(toast = "Habilidad en recarga: faltan ${me.skillCooldownLeft} ronda(s).") }
+        if (action == NightAction.HABILIDAD && me != null) {
+            if (me.skillCooldownLeft > 0) {
+                _uiState.update { it.copy(toast = "Habilidad en recarga: faltan ${me.skillCooldownLeft} ronda(s).") }
+                return
+            }
+            if (me.ammo < 3) {
+                _uiState.update { it.copy(toast = "Necesitas 3 Munición propia (tienes ${me.ammo}).") }
+                return
+            }
+        }
+        if (action == NightAction.DISPARAR && me != null && me.ammo < 1) {
+            _uiState.update { it.copy(toast = "Sin munición propia (0 Munición).") }
+            return
+        }
+        if (action == NightAction.CUERPO && run.nightCombat.closestEnemyDistance() > 30) {
+            _uiState.update { it.copy(toast = "Horda aún a ${run.nightCombat.closestEnemyDistance()}m (requiere ≤30m).") }
             return
         }
         if (s.isAnyClient) {

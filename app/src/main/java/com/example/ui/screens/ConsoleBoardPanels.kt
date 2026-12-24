@@ -96,7 +96,7 @@ fun ApocalypsePrologueOverlay(
             }
             HorizontalDivider(color = CrtBorder)
             Text(
-                "4 sobrevivientes · 8 zonas × 3 niveles · Combate táctico por distancias",
+                "4 sobrevivientes · 8 zonas × 3 niveles · Combate táctico desde 120m",
                 style = MaterialTheme.typography.labelSmall,
                 color = PhosphorMint
             )
@@ -513,7 +513,8 @@ private data class SupplyTileSpec(
     val shortName: String,
     val count: Int,
     val icon: ImageVector,
-    val tint: Color
+    val tint: Color,
+    val canUseDirectly: Boolean = true
 )
 
 @Composable
@@ -527,6 +528,7 @@ fun FloatingSuppliesPanel(
     onClose: () -> Unit
 ) {
     val teammates = run.survivors.filter { it.id != myId && it.lifeStatus == LifeStatus.VIVO }
+    val me = run.survivors.firstOrNull { it.id == myId }
     // Every single supply has a DISTINCT icon & color!
     val tiles = listOf(
         SupplyTileSpec(ResourceItemType.COMIDA, "Comida", run.food, Icons.Default.Restaurant, PhosphorMint),
@@ -534,7 +536,8 @@ fun FloatingSuppliesPanel(
         SupplyTileSpec(ResourceItemType.BOTIQUIN, "Botiquín", run.medkits, Icons.Default.MedicalServices, PhosphorMint),
         SupplyTileSpec(ResourceItemType.ANTIBIOTICO, "Antibiótico", run.antibiotics, Icons.Default.Medication, NeonCoral),
         SupplyTileSpec(ResourceItemType.PASTILLAS_YODO, "Yodo", run.iodineTablets, Icons.Default.Science, NixieAmber),
-        SupplyTileSpec(ResourceItemType.ALIMENTO_MASCOTA, "Alim. Masc.", run.petFood, Icons.Default.Pets, VhsViolet)
+        SupplyTileSpec(ResourceItemType.ALIMENTO_MASCOTA, "Alim. Masc.", run.petFood, Icons.Default.Pets, VhsViolet),
+        SupplyTileSpec(ResourceItemType.MUNICION, "Munición", me?.ammo ?: run.ammo, Icons.Default.GpsFixed, NixieAmber, canUseDirectly = false)
     )
 
     CrtCard(borderColor = RadioCyan.copy(alpha = 0.7f)) {
@@ -617,23 +620,25 @@ fun FloatingSuppliesPanel(
                                 )
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Button(
-                                    onClick = { onUseItem(spec.item) },
-                                    enabled = spec.count > 0,
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = spec.tint,
-                                        contentColor = PureInk,
-                                        disabledContainerColor = CrtSurfaceHigh,
-                                        disabledContentColor = DimSlateText
-                                    ),
-                                    shape = RoundedCornerShape(8.dp),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .heightIn(min = 48.dp)
-                                        .testTag("use_item_${spec.item.name.lowercase()}")
-                                ) {
-                                    Text("Usar", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                if (spec.canUseDirectly) {
+                                    Button(
+                                        onClick = { onUseItem(spec.item) },
+                                        enabled = spec.count > 0,
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                                        colors = ButtonDefaults.buttonColors(
+                                            containerColor = spec.tint,
+                                            contentColor = PureInk,
+                                            disabledContainerColor = CrtSurfaceHigh,
+                                            disabledContentColor = DimSlateText
+                                        ),
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 48.dp)
+                                            .testTag("use_item_${spec.item.name.lowercase()}")
+                                    ) {
+                                        Text("Usar", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                    }
                                 }
                                 OutlinedButton(
                                     onClick = { onRequestItem(spec.item, reqTargetId) },
@@ -645,7 +650,7 @@ fun FloatingSuppliesPanel(
                                         .heightIn(min = 48.dp)
                                         .testTag("req_item_${spec.item.name.lowercase()}")
                                 ) {
-                                    Text("Pedir", fontSize = 11.sp, color = NixieAmber, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                                    Text(if (spec.canUseDirectly) "Pedir" else "Pedir (+4)", fontSize = 11.sp, color = NixieAmber, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                                 }
                             }
                         }
@@ -789,7 +794,7 @@ fun FloatingRefugioPanel(
                         }
                     }
                     Text(
-                        "Nv.${s.level} · HP ${s.hp}/${s.maxHp} · RES ${s.defense} · Rad ${s.radiationSv}Sv · ${s.medicalStatus.label}",
+                        "Nv.${s.level} · HP ${s.hp}/${s.maxHp} · Mun ${s.ammo} · RES ${s.defense} · Rad ${s.radiationSv}Sv · ${s.medicalStatus.label}",
                         color = ParchmentText,
                         style = MaterialTheme.typography.labelSmall
                     )
@@ -1012,11 +1017,12 @@ fun UnifiedCombatDeck(
     val specLabel = if (isExpedition) ec.specialistLabel.take(6) else "Ácidos"
     val title = if (isExpedition) "EXPEDICIÓN · ${ec.zoneName.uppercase()} (Nv.${ec.difficultyTier})" else "ASEDIO NOCTURNO · ${nc.hordeSector.uppercase()}"
     val distLabel = if (closestDist == 0) (if (isExpedition) "CONTACTO" else "PORTÓN") else "${closestDist}m"
-    val canMelee = isMyTurn && closestDist <= 25
+    val myAmmo = me?.ammo ?: run.ammo
+    val canMelee = isMyTurn && closestDist <= 30
 
     val cooldown = me?.skillCooldownLeft ?: 0
-    val canSkill = isMyTurn && cooldown == 0
-    val canShoot = isMyTurn && run.ammo >= 3
+    val canSkill = isMyTurn && cooldown == 0 && myAmmo >= 3
+    val canShoot = isMyTurn && myAmmo >= 1
     val primaryName = me?.weaponName ?: "Arma Principal"
     val secondaryName = me?.secondaryWeaponName ?: "Arma Secundaria"
 
@@ -1086,7 +1092,7 @@ fun UnifiedCombatDeck(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             CombatActionButton(
                 title = "DISPARAR",
-                subtitle = "$primaryName · -3 MUN",
+                subtitle = if (myAmmo < 1) "Sin Munición (0)" else "$primaryName · -1 Munición ($myAmmo)",
                 icon = Icons.Default.GpsFixed,
                 enabled = canShoot,
                 containerColor = NixieAmber,
@@ -1095,7 +1101,7 @@ fun UnifiedCombatDeck(
             )
             CombatActionButton(
                 title = "GOLPEAR",
-                subtitle = if (closestDist > 25) "Lejos (${closestDist}m)" else "$secondaryName · 0 MUN",
+                subtitle = if (closestDist > 30) "Lejos (${closestDist}m · ≤30m)" else "$secondaryName · 0 Munición",
                 icon = Icons.Default.Hardware,
                 enabled = canMelee,
                 containerColor = NeonCoral,
@@ -1104,7 +1110,11 @@ fun UnifiedCombatDeck(
             )
         }
 
-        val skillSub = if (cooldown > 0) "Recarga: $cooldown ronda(s)" else "LISTA · CD ${me?.roleId?.skillCooldownTurns ?: 3}r"
+        val skillSub = when {
+            cooldown > 0 -> "Recarga: $cooldown ronda(s)"
+            myAmmo < 3 -> "Requiere 3 Munición (tienes $myAmmo)"
+            else -> "-3 Munición · CD ${me?.roleId?.skillCooldownTurns ?: 2}t"
+        }
         CombatActionButton(
             title = me?.roleId?.activeSkillName ?: "HABILIDAD",
             subtitle = skillSub,
